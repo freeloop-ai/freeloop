@@ -9,6 +9,11 @@ import type { FeishuMessenger, FeishuQuotedMessage } from "./feishu-openapi.js";
 import type { ImageDeliveries } from "./feishu-conversation.js";
 import { FeishuAnchorStore, addBounded, setBounded } from "./feishu-anchors.js";
 
+interface ImageBatch {
+  imageKeys?: string[];
+  partial?: boolean;
+}
+
 interface Quote {
   messageId: string;
   text: string;
@@ -23,6 +28,34 @@ export class FeishuInputContext {
     private readonly options: Pick<FeishuBridgeOptions, "mediaDir">,
     private readonly history: FeishuHistory,
   ) {}
+
+  // lark-cli renders rich posts as Markdown and can omit the image key entirely
+  // on standalone images. Resolve attachments only after message admission.
+  async resolveInboundImages(msg: FeishuMessage, text: string): Promise<ImageBatch & { text: string }> {
+    const original = { text, imageKeys: msg.imageKeys };
+    if (!msg.messageId || !this.messenger.getInboundSnapshot || !this.messenger.downloadResource) return original;
+    const marker = /!\[Image\]\((img_[\w-]+)\)/g;
+    const rendered = new Set(msg.messageType === "post" ? Array.from(text.matchAll(marker), m => m[1] ?? "") : []);
+    if (msg.messageType !== "image" && !rendered.size) return original;
+    try {
+      const row = await this.messenger.getInboundSnapshot(msg.messageId);
+      if (!row || row.messageId !== msg.messageId || row.chatId !== msg.chatId ||
+          row.kind !== msg.messageType || (msg.senderId && row.senderId !== msg.senderId)) return original;
+      // A post can be edited between event delivery and lookup. Only attach keys present in both.
+      if (row.kind === "image") return { text, imageKeys: row.imageKeys };
+      const snapshot = new Set(row.imageKeys);
+      const imageKeys = [...rendered].filter(key => snapshot.has(key));
+      const attached = new Set(imageKeys);
+      return {
+        text: text.replace(marker, (match, key: string) => attached.has(key) ? "" : match).trim(),
+        imageKeys,
+        partial: imageKeys.length < snapshot.size,
+      };
+    } catch (error) {
+      this.history.report(error);
+      return original;
+    }
+  }
 
   async fetchThreadContext(s: { deliveredMessageIds: Set<string> }, msg: FeishuMessage, quotedId?: string): Promise<string | undefined> {
     if (!msg.threadId || !this.messenger.listThreadMessages) return undefined;
@@ -80,7 +113,7 @@ export class FeishuInputContext {
           current = quoted.replyTo;
           continue;
         }
-        const { images, count } = await this.loadImages(s.imageDeliveries, current, quoted.imageKeys);
+        const { images, count } = await this.loadImages(s.imageDeliveries, current, quoted);
         const marker = count ? `[Quoted images attached: ${images.length}/${count}]` : "";
         addBounded(s.deliveredMessageIds, current);
         if (quoted.isCard && body) this.history.rememberCard(current, body);
@@ -92,15 +125,15 @@ export class FeishuInputContext {
     }
   }
 
-  async buildMultimodalInput(msg: FeishuMessage, textPrompt: string, imageDeliveries: ImageDeliveries, quote?: Quote): Promise<UserPromptInput> {
-    const { images: own } = await this.loadImages(imageDeliveries, msg.messageId, msg.imageKeys);
+  async buildMultimodalInput(msg: ImageBatch & { messageId?: string }, textPrompt: string, imageDeliveries: ImageDeliveries, quote?: Quote): Promise<UserPromptInput> {
+    const { images: own } = await this.loadImages(imageDeliveries, msg.messageId, msg);
     const images = [...(quote?.images ?? []), ...own];
     if (!images.length) return textPrompt;
     if (textPrompt) images.unshift({ type: "input_text", text: textPrompt });
     return images;
   }
 
-  private async loadImages(deliveries: ImageDeliveries, messageId?: string, keys?: string[]) {
+  private async loadImages(deliveries: ImageDeliveries, messageId: string | undefined, { imageKeys: keys, partial }: ImageBatch) {
     const images: MessageContentPart[] = [];
     if (!keys?.length || !messageId) return { images, count: 0 };
     const previous = deliveries.get(messageId);
@@ -123,7 +156,8 @@ export class FeishuInputContext {
         this.history.report(error);
       }
     }
-    if (images.length === count) setBounded(deliveries, messageId, null);
+    // A successful intersection can still leave snapshot-only images for a later quote.
+    if (!partial && images.length === count) setBounded(deliveries, messageId, null);
     else if (images.length) setBounded(deliveries, messageId, delivered);
     return { images, count };
   }
