@@ -207,8 +207,8 @@ pnpm test
 node dist/cli.js doctor</pre></div>
 
   <h2 id="first-run"><span lang="en">First run</span><span lang="zh-CN">首次运行</span></h2>
-  <p lang="en">Run <code>freeloop</code>. If no provider is configured, it offers OAuth or API-key login, lets you save a default model to <code>~/.freeloop/settings.json</code> (press Enter to keep automatic selection), then opens the REPL.</p>
-  <p lang="zh-CN">直接运行 <code>freeloop</code>。若还没有配置 provider，它会引导 OAuth 或 API key 登录，并可把默认模型存到 <code>~/.freeloop/settings.json</code>（回车保留自动选择），然后进入 REPL。</p>
+  <p lang="en">Run <code>freeloop</code>. If no provider is configured, it offers the same sign-in options as <code>freeloop login</code>, then opens the REPL using your settings or automatic routing.</p>
+  <p lang="zh-CN">直接运行 <code>freeloop</code>。若还没有配置 provider，它会提供与 <code>freeloop login</code> 相同的登录选项，随后按现有设置或自动路由进入 REPL。</p>
   <p lang="en">For a guided check, run <code>freeloop init</code>. It checks the runtime, sandbox and providers, offers login, and can create a starter <code>~/.freeloop/models.json</code> for a local server. Existing catalogs are preserved.</p>
   <p lang="zh-CN">想要一次完整检查，运行 <code>freeloop init</code>：检查运行时、沙箱与 provider，需要时引导登录，并可为本地模型服务生成初始的 <code>~/.freeloop/models.json</code>。已有的目录文件不会被覆盖。</p>
   <div class="code"><button class="copy" type="button">Copy</button><pre>freeloop          <span class="c"><span lang="en"># guided login, then the REPL</span><span lang="zh-CN"># 引导登录，然后进入 REPL</span></span>
@@ -223,8 +223,8 @@ freeloop doctor   <span class="c"><span lang="en"># runtime, sandbox backend, pr
   <p lang="en">FreeLoop keeps saved logins in <code>auth.json</code>, custom endpoints and model IDs in <code>models.json</code>, and your startup choice in <code>settings.json</code>. The user directory defaults to <code>~/.freeloop/</code>. Set <code>FREELOOP_HOME</code> to use a different directory.</p>
   <p lang="zh-CN">FreeLoop 用 <code>auth.json</code> 保存登录信息，用 <code>models.json</code> 定义自建服务地址和模型 ID，用 <code>settings.json</code> 指定启动时的默认选择。用户目录默认为 <code>~/.freeloop/</code>，可通过 <code>FREELOOP_HOME</code> 更改。</p>
   <h3 id="builtin-models"><span lang="en">Sign in and test a model</span><span lang="zh-CN">登录并验证模型</span></h3>
-  <p lang="en">Run <code>freeloop init</code> and choose <code>y</code> to see providers. Follow the prompts to sign in and choose a default. You can also sign in directly. Choose one of these commands.</p>
-  <p lang="zh-CN">运行 <code>freeloop init</code>，输入 <code>y</code> 查看服务列表，按提示登录并选择默认模型。也可以按账号类型选择下面一条命令直接登录。</p>
+  <p lang="en">In <code>freeloop login</code> or <code>freeloop init</code>, choose <code>y</code> for the provider list or <code>c,a</code> to set up Codex and Agent Plan together. You can also sign in directly. Choose one of these commands.</p>
+  <p lang="zh-CN">运行 <code>freeloop login</code> 或 <code>freeloop init</code>，输入 <code>y</code> 查看服务列表，或用 <code>c,a</code> 依次配置 Codex 和 Agent Plan。也可以按账号类型选择下面一条命令直接登录。</p>
   <p lang="en"><strong>OpenAI API key.</strong> Enter it at the prompt, or skip login if your shell already exports <code>OPENAI_API_KEY</code>.</p>
   <p lang="zh-CN"><strong>OpenAI API 密钥。</strong>按提示输入密钥。如果当前终端已设置 <code>OPENAI_API_KEY</code>，可以跳过登录。</p>
   <div class="code"><button class="copy" type="button">Copy</button><pre>freeloop login openai</pre></div>
@@ -265,11 +265,11 @@ freeloop --provider local-openai -m qwen2.5-coder:32b -p "Reply with OK"</pre></
   <h3 id="model-defaults"><span lang="en">Switch models or save a default</span><span lang="zh-CN">切换模型或保存默认值</span></h3>
   <p lang="en"><strong>One run.</strong> Pass <code>--provider</code> and <code>-m</code> together to disambiguate identical IDs. <strong>Current session.</strong> In FreeLoop, <code>/model</code> lists choices, <code>/model gpt-5-mini</code> switches and <code>/model auto</code> resets the model. A pinned provider stays pinned.</p>
   <p lang="zh-CN"><strong>单次运行。</strong>同时传 <code>--provider</code> 和 <code>-m</code> 区分不同服务下的同名模型。<strong>当前会话。</strong>在 FreeLoop 中输入 <code>/model</code> 查看列表，<code>/model gpt-5-mini</code> 切换模型，<code>/model auto</code> 恢复自动选择。已固定的服务仍会保留。</p>
-  <p lang="en"><strong>Future sessions.</strong> Choose a model during <code>freeloop init</code> or merge these fields into <code>~/.freeloop/settings.json</code>. Project <code>.freeloop/settings.json</code> overrides user settings. CLI flags take priority for that run.</p>
-  <p lang="zh-CN"><strong>后续会话。</strong>在 <code>freeloop init</code> 时选定模型，或将以下字段合并到 <code>~/.freeloop/settings.json</code>。项目内的 <code>.freeloop/settings.json</code> 可覆盖用户设置，单次命令行参数优先级最高。</p>
+  <p lang="en"><strong>Future sessions.</strong> Merge these fields into <code>~/.freeloop/settings.json</code>. Project <code>.freeloop/settings.json</code> overrides user settings. CLI flags take priority for that run.</p>
+  <p lang="zh-CN"><strong>后续会话。</strong>将以下字段合并到 <code>~/.freeloop/settings.json</code>。项目内的 <code>.freeloop/settings.json</code> 可覆盖用户设置，单次命令行参数优先级最高。</p>
   <div class="code"><button class="copy" type="button">Copy</button><pre>{ "defaultProvider": "local-openai", "defaultModel": "qwen2.5-coder:32b" }</pre></div>
-  <p lang="en">Use the model ID exactly as listed in the catalog. If both names in one file specify different nonblank values, FreeLoop warns and keeps the old value (<code>provider</code> or <code>model</code>). Selecting a model in <code>freeloop init</code> saves both new keys.</p>
-  <p lang="zh-CN">模型 ID 按目录原样填写。同一文件中新旧字段都有值且冲突时，FreeLoop 会提示并保留旧字段（<code>provider</code> 或 <code>model</code>）的值。在 <code>freeloop init</code> 中选定模型后，会用新字段保存服务和模型。</p>
+  <p lang="en">Use the model ID exactly as listed in the catalog. If both names in one file specify different nonblank values, FreeLoop warns and keeps the old value (<code>provider</code> or <code>model</code>).</p>
+  <p lang="zh-CN">模型 ID 按目录原样填写。同一文件中新旧字段都有值且冲突时，FreeLoop 会提示并保留旧字段（<code>provider</code> 或 <code>model</code>）的值。</p>
   <p lang="en"><strong>No reply?</strong> Run <code>freeloop doctor</code> and <code>freeloop models validate</code>. For 401/403, check the chosen account and model access. For 404, check the API root and model ID. For connection refused, check the server and port from the machine running FreeLoop.</p>
   <p lang="zh-CN"><strong>没有收到回复？</strong>先运行 <code>freeloop doctor</code> 和 <code>freeloop models validate</code>。401/403 请核对账号和模型权限，404 请核对 API 根地址及模型 ID。连接被拒绝时，在运行 FreeLoop 的机器上检查服务和端口。</p>
 
@@ -295,10 +295,10 @@ freeloop -p "Describe the screenshot" -i ./shot.png</pre></div>
   </table>
 
   <h2 id="feishu"><span lang="en">Feishu bot</span><span lang="zh-CN">飞书机器人</span></h2>
-  <p lang="en">After signing in to a model provider, install <code>lark-cli</code>, create a bot profile, check it, and start the bot. No code is required.</p>
-  <p lang="zh-CN">登录模型 provider 后，安装 <code>lark-cli</code>，创建 bot profile，检查后即可启动。无需写代码。</p>
-  <div class="code"><button class="copy" type="button">Copy</button><pre>npm install -g @larksuite/cli
-lark-cli config init --new --name my-bot
+  <p lang="en">After signing in to a model provider, run <code>freeloop feishu auth</code>. It offers a user-local installation of <code>lark-cli</code> if needed and opens native setup for a missing profile.</p>
+  <p lang="zh-CN">登录模型 provider 后，运行 <code>freeloop feishu auth</code>。缺少 <code>lark-cli</code> 时可确认安装到用户目录，缺少配置时会打开原生向导。</p>
+  <div class="code"><button class="copy" type="button">Copy</button><pre>freeloop feishu auth --profile my-bot
+freeloop feishu profile
 freeloop feishu doctor --profile my-bot
 freeloop feishu start --profile my-bot --allow-user &lt;actorId&gt;</pre></div>
   <ul class="plain" lang="en">

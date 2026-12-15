@@ -26,7 +26,7 @@ npm install -g @freeloop-ai/cli
 freeloop init
 ```
 
-`freeloop init` checks your runtime, OS sandbox, and providers, guides OAuth or API-key login (`~/.freeloop/auth.json`), and can initialize `~/.freeloop/models.json`.
+`freeloop login` signs you in. `freeloop init` also checks your runtime, OS sandbox and providers, and can create `~/.freeloop/models.json`. Use `freeloop version` or `freeloop --version` to check the installed version at any time.
 
 ### Upgrade
 
@@ -36,7 +36,7 @@ Interactive terminals check for updates in the background and cache successful c
 
 ### Connect a model
 
-**Built-in provider.** In `freeloop init`, choose `y`, select a provider, sign in and choose a default model. For OpenAI API access you can also run `freeloop login openai` or set `OPENAI_API_KEY` in your shell. ChatGPT subscribers can use `freeloop login openai-codex` instead.
+**Built-in provider.** In `freeloop init`, choose `y`, select a provider and sign in. FreeLoop uses your existing settings or automatic routing. For OpenAI API access you can also run `freeloop login openai` or set `OPENAI_API_KEY` in your shell. ChatGPT subscribers can use `freeloop login openai-codex` instead.
 
 List model IDs, then test one your account can use. This OpenAI example makes a real request.
 
@@ -49,7 +49,7 @@ freeloop --provider openai -m gpt-5-mini -p "Reply with OK"
 
 - **One command:** `--provider openai -m gpt-5-mini` pins both IDs for that run. `--model` is the long form of `-m`.
 - **Current session:** `/model` lists choices, `/model gpt-5-mini` switches models and `/model auto` restores automatic selection. A pinned provider stays pinned.
-- **Future sessions:** choose a model during `freeloop init` or set `"defaultProvider"` and `"defaultModel"` in `~/.freeloop/settings.json`. The older `"provider"` and `"model"` keys still work and take precedence with a warning if values conflict in the same file. Project `.freeloop/settings.json` overrides user settings. Command-line flags take precedence.
+- **Future sessions:** set `"defaultProvider"` and `"defaultModel"` in `~/.freeloop/settings.json`. The older `"provider"` and `"model"` keys still work and take precedence with a warning if values conflict in the same file. Project `.freeloop/settings.json` overrides user settings. Command-line flags take precedence.
 
 <details>
 <summary>Local model or OpenAI-compatible gateway</summary>
@@ -81,12 +81,12 @@ See [model setup and troubleshooting](https://freeloop-ai.github.io/freeloop/doc
 <details>
 <summary>Reuse Codex or sign in to Agent Plan</summary>
 
-Interactive `freeloop init` offers `c` and `a` even when another provider is ready. Choose `y` for the full login list.
+Interactive `freeloop login`, `freeloop init` and the first run share a menu. Choose `c` for Codex, `a` for Agent Plan or `y` for the full provider list. Enter `c,a` to set up both in order. Each login is saved as it succeeds.
 
-- **`c` — OpenAI Codex.** If `$CODEX_HOME/auth.json` (default `~/.codex/auth.json`) exists, confirm read-only reuse with `y`. FreeLoop saves the path and account ID and reads the current ChatGPT access token for each request to the official Codex endpoint. Codex handles renewal. Run `freeloop logout openai-codex` to unlink, or rerun `init` after an account change. If you decline or your login is expired or keychain-only, browser and device-code login remain available. Select GPT-5.4 or use `freeloop --provider openai-codex -m gpt-5.4`.
+- **`c` — OpenAI Codex.** If `$CODEX_HOME/auth.json` (default `~/.codex/auth.json`) exists, confirm read-only reuse with `y`. FreeLoop saves the path and account ID and reads the current ChatGPT access token for each request to the official Codex endpoint. Codex handles renewal. Run `freeloop logout openai-codex` to unlink, or rerun `init` after an account change. If you decline or your login is expired or keychain-only, browser and device-code login remain available. The built-in Codex catalog is static. Pass an ID supported by your account with `freeloop --provider openai-codex -m <id>`, even if the catalog omits it.
 - **`a` — Agent Plan.** Choose `r` to use a signed-in local gateway, `p` to reuse an existing local account through `magpie plugin login agent-plan`, or `l` to sign in first. For `l`, enter the executable name or path of your account CLI. FreeLoop runs it with `auth login` before the plugin login. The latter two options require Magpie with the Agent Plan plugin installed. Credentials stay with the login tools.
 
-Choose Agent Plan only if you trust the displayed gateway to receive prompts. Start `magpie serve` if needed and keep it running for inference. FreeLoop checks `http://127.0.0.1:42532/v1/models` anonymously after selection and adds `agent-plan/` chat models to `models.json` if the provider is absent. On subsequent runs, the picker shows only configured models still listed by the gateway. If the next automatic request would use an unavailable Agent Plan model, select a replacement to finish setup. If none remain, update `models.json` and rerun `freeloop init`. Set `FREELOOP_AGENT_PLAN_PORT` to change the port or `0` to disable discovery.
+Choose Agent Plan only if you trust the displayed gateway to receive prompts. Start `magpie serve` if needed and keep it running for inference. FreeLoop checks `http://127.0.0.1:42532/v1/models` anonymously after selection and adds `agent-plan/` chat models to `models.json` if the provider is absent. On subsequent runs, `init` asks for a replacement only if the selected Agent Plan route is no longer available at the gateway. If none remain, update `models.json` and rerun `freeloop init`. Set `FREELOOP_AGENT_PLAN_PORT` to change the port or `0` to disable discovery.
 
 </details>
 
@@ -151,11 +151,13 @@ Supports `initialize`, `session/new`, `session/load`, `session/prompt`, `session
 Run a native Feishu bot with Schema 2.0 progress cards, command approval cards, and `systemd --user` / `launchd` background supervision:
 
 ```bash
-npm install -g @larksuite/cli
-lark-cli config init --new --name my-bot
+freeloop feishu auth --profile my-bot
+freeloop feishu profile
 freeloop feishu doctor --profile my-bot
 freeloop feishu up --profile my-bot --allow-user <open_id>
 ```
+
+For a missing profile, `auth` opens the native setup menu to create an app or configure an existing one. If `lark-cli` is missing, confirm installation under `~/.freeloop/lark-cli`. FreeLoop finds it on later runs without shell changes or sudo. Switch profiles with `freeloop feishu profile use my-bot` and switch back with `freeloop feishu profile use -`.
 
 Manage the running service with `freeloop feishu status`, `freeloop feishu logs -f`, `freeloop feishu restart`, and `freeloop feishu stop`. For programmatic embedding (`FeishuSessionBridge` / `connectBot`), see the [Docs](https://freeloop-ai.github.io/freeloop/docs.html).
 

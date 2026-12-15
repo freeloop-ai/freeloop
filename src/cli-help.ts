@@ -6,13 +6,14 @@ export function printHelp(): void {
 Usage:
   freeloop [OPTIONS]                      Start interactive REPL session
   freeloop -p "<task>" [OPTIONS]          Run a headless task
+  freeloop version, --version             Print the installed version
   freeloop init                           Check the runtime, sign in and optionally create models.json
   freeloop upgrade [--check | --yes]      Check for updates or upgrade the global npm CLI
   freeloop login [provider] [options]     Sign in via OAuth or API key (~/.freeloop/auth.json)
   freeloop logout [provider | --all]      Remove stored credential(s) from ~/.freeloop/auth.json
   freeloop models [list|path|init|validate] Manage Pi-aligned ~/.freeloop/models.json catalog
   freeloop doctor                         Inspect runtime, OS sandbox, and configured providers
-  freeloop feishu profile list            List bot profiles and the saved selection
+  freeloop feishu profile                 List bot profiles and the saved selection
   freeloop feishu auth                    Authorize or verify a Feishu bot profile
   freeloop feishu up                      Set up and start a background Feishu bot
   freeloop providers [--json]             List configured providers (~/.freeloop & env vars)
@@ -81,8 +82,9 @@ Options:
   --mcp-config <path>               MCP servers config JSON (or FREELOOP_MCP_CONFIG)
   --mcp-oauth-tokens <path>         MCP OAuth token store JSON (or FREELOOP_MCP_OAUTH_TOKENS)`,
     feishu: `Usage: freeloop feishu <command> [options]
-  profile list                      Show profiles and the saved selection
-  profile use <name|->              Change the lark-cli default or switch back with -
+  profile [list]                    Show profiles and the saved selection
+  profile use <name>                Switch to a saved profile
+  profile use -                     Return to the previous profile
   auth                              Authorize or verify a bot without starting a service
   up, install                       Check and start a per-profile user service
   status                            Show state, PID, log path and recent output
@@ -124,8 +126,8 @@ Options:
   --mcp-oauth-tokens <path>         MCP OAuth token store JSON (or FREELOOP_MCP_OAUTH_TOKENS)`,
     init: `Usage: freeloop init
 
-Check the runtime and providers. In a terminal, sign in if needed, choose a default model
-and optionally create ~/.freeloop/models.json. Existing catalogs are preserved.
+Check the runtime and providers, sign in and optionally create ~/.freeloop/models.json.
+Combine choices with commas (c,a). Use -m <id> or /model later.
 Choose c to authorize reuse of a local Codex login or sign in separately.
 Choose a to log in to Agent Plan or reuse a local account or gateway through Magpie.
 Set FREELOOP_AGENT_PLAN_PORT to change the loopback port (default 42532, 0 disables discovery).`,

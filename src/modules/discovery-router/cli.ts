@@ -392,6 +392,8 @@ export async function loginCommand(
   freeloop login [provider] [--method oauth|device|api-key] [--api-key <val> | --key-stdin] [--enterprise-domain <host>] [--no-browser]
   freeloop login --list [--json]
 
+With no arguments, choose Codex (c), Agent Plan (a), or another provider (y).
+Combine choices with commas, e.g. c,a. Use freeloop init for runtime checks.
 Pi-aligned credential management stored in ~/.freeloop/auth.json (0600).
 API keys accept literals, "$ENV_VAR" references, or "!command" secret-manager commands.
 Built-in OAuth providers: anthropic, openai-codex, openrouter, github-copilot.`);

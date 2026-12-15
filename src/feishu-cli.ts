@@ -1,5 +1,5 @@
 import { environmentProfile, currentProfile, manageProfiles } from "./feishu-profile.js";
-import { checkBot, setupBot, withCli } from "./feishu-auth.js";
+import { checkBot, includeLocalCli, setupBot, withCli } from "./feishu-auth.js";
 export { checkBot } from "./feishu-auth.js";
 import { existsSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
@@ -13,6 +13,13 @@ import {
   discoverLocalProviders, FeishuSessionBridge, LarkCliEventSource,
   resolveFreeloopHome, resolveSessionDir, type LarkCliEventOptions,
 } from "./index.js";
+
+export const profileHelp = `Usage:
+  freeloop feishu profile             List profiles and mark the current one
+  freeloop feishu profile list        Same as above
+  freeloop feishu profile use <name>  Switch to a saved profile
+  freeloop feishu profile use -       Return to the previous profile
+  freeloop feishu auth --profile dev  Set up or verify a profile named dev`;
 
 export function parseFeishuArgs(args: string[]) {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
@@ -30,8 +37,9 @@ export function parseFeishuArgs(args: string[]) {
   const [command = "", action, target] = positionals;
   const commands = ["profile", "auth", "start", "doctor", "up", "install", "status", "logs", "restart", "stop", "uninstall"];
   if (command === "profile" && !values.help) {
-    const valid = action === "list" && positionals.length === 2 || action === "use" && positionals.length === 3 && target?.trim();
-    if (!valid || Object.keys(values).length) throw new Error("Usage: freeloop feishu profile list | use <name|->");
+    const valid = positionals.length === 1 || (action === "list" && positionals.length === 2) ||
+      (action === "use" && positionals.length === 3 && target?.trim());
+    if (!valid || Object.keys(values).length) throw new Error(profileHelp);
   } else if (!values.help && (positionals.length !== 1 || !commands.includes(command))) {
     throw new Error(`Usage: freeloop feishu ${commands.join("|")} [options]`);
   }
@@ -133,10 +141,16 @@ export function startArgs(opts: Options) {
 
 export async function feishuCommand(args: string[]) {
   const opts = { ...parseFeishuArgs(args) };
+  if (opts.help && opts.command === "profile") return console.log(profileHelp);
   if (opts.help) { printSubcommandHelp("feishu"); return; }
+  includeLocalCli();
   const { model, command } = opts;
   const interactive = Boolean(process.stdin.isTTY && process.stderr.isTTY);
-  if (command === "profile") return manageProfiles(opts.target, interactive ? prompt : undefined);
+  if (command === "profile") {
+    await manageProfiles(opts.target, interactive ? prompt : undefined);
+    if (args.length === 1 && interactive) console.log(profileHelp);
+    return;
+  }
   const setup = interactive && ["auth", "up", "install"].includes(command);
   const profile = opts.profile ?? await withCli(currentProfile, setup ? prompt : undefined);
   if (command === "doctor" || command === "auth") return doctor(profile, setup);

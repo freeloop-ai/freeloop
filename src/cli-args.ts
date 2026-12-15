@@ -9,6 +9,7 @@ export interface ParsedArgs {
 }
 
 export function parseArgs(argv: string[]): ParsedArgs {
+  if (argv.length === 1 && argv[0] === "version") argv = ["--version"];
   const flags: Record<string, string | boolean> = {};
   const positionals: string[] = [];
   const images: string[] = [];
