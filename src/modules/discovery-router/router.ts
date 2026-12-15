@@ -221,7 +221,7 @@ function inferExpectedApis(model: string): Array<ProviderConfig["api"]> | undefi
 
 function hasUsableAuth(p: ProviderConfig): boolean {
   return Boolean(
-    (p.apiKey && p.apiKey.length > 0) ||
+    p.oauth?.codexLoginFile || (p.apiKey && p.apiKey.length > 0) ||
       (p.apiKeyConfig && p.apiKeyConfig.length > 0) ||
       p.authMode === "none" ||
       (p.headers && Object.entries(p.headers).some(([k, v]) => /auth|api-?key|token/i.test(k) && v.trim().length > 0)) ||

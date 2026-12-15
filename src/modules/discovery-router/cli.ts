@@ -412,7 +412,7 @@ Built-in OAuth providers: anthropic, openai-codex, openrouter, github-copilot.`)
     }
     for (const item of items) {
       const detail =
-        item.type === "oauth"
+        item.type === "codex_cli" ? "linked Codex CLI login" : item.type === "oauth"
           ? `oauth${item.hasRefresh ? " (refreshable)" : ""}${formatExpiry(item.expiresAtMs)}`
           : item.isCommand
             ? "api_key (!command)"
