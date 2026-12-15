@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/readme-banner-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="./assets/readme-banner-light.svg">
-    <img alt="FreeLoop — Less harness. Fewer tokens." src="./assets/readme-banner-light.svg" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/readme-banner-dark.svg?v=2">
+    <source media="(prefers-color-scheme: light)" srcset="./assets/readme-banner-light.svg?v=2">
+    <img alt="FreeLoop — Less harness. Fewer tokens." src="./assets/readme-banner-light.svg?v=2" width="100%">
   </picture>
 </p>
 
