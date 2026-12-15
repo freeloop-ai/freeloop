@@ -509,7 +509,11 @@ export function buildPiAlignedProviders(params: BuildPiProvidersParams): Provide
     let authMode: ProviderConfig["authMode"] = "none";
     let oauth: ProviderConfig["oauth"];
 
-    if (authEntry?.type === "oauth") {
+    if (authEntry?.type === "codex_cli") {
+      if (effectiveId !== "openai-codex") continue;
+      authMode = "oauth";
+      oauth = { codexLoginFile: authEntry.file, accountId: authEntry.accountId };
+    } else if (authEntry?.type === "oauth") {
       apiKey = authEntry.access || undefined;
       authMode = "oauth";
       const tokenUrl =
@@ -567,6 +571,9 @@ export function buildPiAlignedProviders(params: BuildPiProvidersParams): Provide
       allowCommand,
     });
 
+    if (authEntry?.type === "codex_cli" && !cfg?.models) {
+      models.sort((a, b) => Number(b.id === "gpt-5.4") - Number(a.id === "gpt-5.4"));
+    }
     const rawCfgHeaders = parseRawStringRecord(cfg?.headers);
     const mergedRawHeaders = builtin?.defaultHeaders || rawCfgHeaders
       ? { ...builtin?.defaultHeaders, ...rawCfgHeaders }
