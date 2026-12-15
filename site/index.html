@@ -373,7 +373,7 @@ footer a{color:var(--ink)}
   var store = function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} };
   var lang = function () { return /^zh/.test(root.lang) ? 'zh' : 'en'; };
   var reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var TITLE = { en: 'FreeLoop — Less harness. Fewer tokens.', zh: 'FreeLoop — 少一点外壳，把 Token 留给思考。' };
+  var TITLE = { en: 'FreeLoop — Less harness. Fewer tokens.', zh: 'FreeLoop — Less harness. Fewer tokens.' };
 
   /* ---------- theme + language ---------- */
   function syncChrome() {
