@@ -29,7 +29,8 @@
 <!-- Left column -->
 <text class="tk fs" x="72" y="274" font-size="72" letter-spacing="-1.4">Less harness<tspan class="ta">.</tspan></text>
 <text class="tk fs" x="72" y="356" font-size="72" letter-spacing="-1.4">Fewer tokens<tspan class="ta">.</tspan></text>
-<text class="t2 fs" x="74" y="424" font-size="25">We believe the best harness is no harness at all.</text>
+<text class="t2 fs" x="74" y="418" font-size="25">We believe the best harness</text>
+<text class="t2 fs" x="74" y="452" font-size="25">is no harness at all.</text>
 
 <!-- Right column: System Prompt -->
 <rect class="pn" x="640" y="156" width="568" height="352"/>
