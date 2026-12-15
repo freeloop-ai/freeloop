@@ -2,7 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import { FreeLoopKernel, HttpModelTransport, type ModelTurnRequest, type ProviderConfig } from "../src/index.js";
+import { PassThrough } from "node:stream";
+import { AcpServer, FreeLoopKernel, HttpModelTransport, type ModelTurnRequest, type ProviderConfig } from "../src/index.js";
 
 const provider: ProviderConfig = {
   id: "fixture", name: "fixture", source: "freeloop", authMode: "none", api: "openai-responses",
@@ -134,4 +135,43 @@ it("rejects a failed response.done instead of committing the partial text", asyn
   const fetch = mock(stream(text("partial"), { ...failed, type: "response.done" }), stream(text("OK"), complete));
   expect(await transport().complete(provider, request)).toMatchObject({ text: "OK" });
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it.each([
+  ["error", { type: "invalid_request_error", code: "invalid_request_error", message: "bad request" }],
+  ["response.failed", { type: "invalid_request_error", message: "bad request" }],
+  ["message", { type: "error", code: 400, message: "invalid timeout value" }],
+  ["error", { type: "invalid_request_error", code: "error", message: "invalid timeout value" }],
+] as const)("preserves permanent SSE %s errors with structured details %j", async (event, detail) => {
+  const fetch = mock(new Response(`event: ${event}\ndata: ${JSON.stringify(detail)}\n\n`, { headers }));
+  await expect(transport().complete(provider, request)).rejects.toThrow(detail.message);
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it("returns cancelled from an ACP prompt interrupted during retry backoff", async () => {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "fl-acp-retry-"));
+  try {
+    vi.useFakeTimers();
+    const fetch = mock(stream(failed));
+    const output = new PassThrough();
+    const messages: Array<{ id: number; result?: { sessionId?: string; stopReason?: string } }> = [];
+    output.on("data", chunk => messages.push(JSON.parse(chunk.toString())));
+    const server = new AcpServer({
+      input: new PassThrough(), output, sessionsRoot: path.join(base, "sessions"),
+      factory: { createSession: ({ sessionId, cwd, sessionDir }) => new FreeLoopKernel({
+        sessionId, cwd, sessionDir, transport: transport(), defaultTarget: { provider, model: "test" },
+      }) },
+    });
+    await server.handleMessage({ jsonrpc: "2.0", id: 1, method: "session/new", params: { cwd: base } });
+    const sessionId = messages.find(m => m.id === 1)?.result?.sessionId;
+    const pending = server.handleMessage({ jsonrpc: "2.0", id: 2, method: "session/prompt",
+      params: { sessionId, prompt: [{ type: "text", text: "test" }] } });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(vi.getTimerCount()).toBe(1);
+    await server.handleMessage({ jsonrpc: "2.0", method: "session/cancel", params: { sessionId } });
+    await pending;
+    expect(messages.find(m => m.id === 2)?.result?.stopReason).toBe("cancelled");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { fs.rmSync(base, { recursive: true, force: true }); }
 });
