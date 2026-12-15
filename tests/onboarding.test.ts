@@ -25,7 +25,7 @@ it.each([[], ["init"], ["-p", "hi"], ["run", "hi"], ["acp"], ["daemon"]].map(arg
       });
       expect(result.status).toBe(1);
       expect(result.stderr).toContain("freeloop login");
-      expect(result.stdout).not.toContain("Log in now?");
+      expect(result.stdout).not.toContain("Choose sign-ins");
       expect(fs.existsSync(path.join(home, "sessions"))).toBe(false);
     }
   },
@@ -51,8 +51,9 @@ async function interact(args: string[], steps: [string, string][], extraEnv: Nod
   return output;
 }
 
+const down = "\x1b[B", up = "\x1b[A", space = " ";
 const login = (): [string, string][] => [
-  ["Log in now?", ""], ["Provider (number or ID)", "openai"], ["Enter API key", "fixture-key"],
+  ["Choose sign-ins", up + space], ["Provider (number or ID)", "openai"], ["Enter API key", "fixture-key"],
 ];
 
 it("logs in on first terminal launch, preserves settings and enters the REPL", async () => {
@@ -62,7 +63,7 @@ it("logs in on first terminal launch, preserves settings and enters the REPL", a
   const saved = JSON.parse(fs.readFileSync(settings, "utf8"));
   expect(saved).toEqual({ maxTurns: 4, other: true, provider: "old", defaultProvider: "old" });
   expect(output).not.toContain("Default model (");
-  expect(await interact([], [["freeloop>", "/exit"]])).not.toContain("Log in now?");
+  expect(await interact([], [["freeloop>", "/exit"]])).not.toContain("Choose sign-ins");
 });
 
 it("runs init through login and optional catalog creation without overwriting it on rerun", async () => {
@@ -109,8 +110,8 @@ it("rejects unauthenticated built-ins before starting a headless session or serv
 it("accepts a custom local endpoint without a key in init and the REPL", async () => {
   const local = { baseUrl: "http://127.0.0.1:11434/v1", api: "openai-completions", models: [{ id: "local-test" }] };
   fs.writeFileSync(path.join(home, "models.json"), JSON.stringify({ providers: { local } }));
-  expect(await interact(["init"], [["Add or change", ""]])).not.toContain("Log in now?");
-  expect(await interact([], [["freeloop>", "/exit"]])).not.toContain("Log in now?");
+  expect(await interact(["init"], [["Add or change", ""]])).not.toContain("Choose sign-ins");
+  expect(await interact([], [["freeloop>", "/exit"]])).not.toContain("Choose sign-ins");
 });
 
 it("finds a Codex installation without running it and keeps regular login available", async () => {
@@ -134,9 +135,9 @@ it("takes the Codex shortcut to method selection without opening a browser or re
   let output = "", selected = false;
   child.stdout.on("data", data => {
     output += data;
-    if (!selected && output.includes("Log in now?")) {
+    if (!selected && output.includes("Choose sign-ins")) {
       selected = true;
-      child.stdin.write("c\n");
+      child.stdin.write(" \n");
     }
     if (output.includes("Method [1]")) child.kill();
   });
@@ -174,10 +175,10 @@ it("only saves confirmed Agent Plan chat models, preserving gateway IDs and exis
     const port = String(address.port);
     const extra = { FREELOOP_AGENT_PLAN_PORT: port };
     const declined = spawn(process.execPath, [...terminal, cli, "init"], { cwd: home, env: { ...env(), ...extra }, timeout: 4000 });
-    declined.stdout.on("data", data => { if (data.toString().includes("Log in now?")) declined.stdin.write("n\n"); });
-    expect((await once(declined, "close"))[0]).toBe(1);
+    declined.stdout.on("data", data => { if (data.toString().includes("Choose sign-ins")) declined.stdin.write("\x1b"); });
+    expect((await once(declined, "close"))[0]).toBe(0);
     expect(fs.existsSync(path.join(home, "models.json"))).toBe(false);
-    const output = await interact(["init"], [["Log in now?", "a"], ["Agent Plan method", "r"]], extra);
+    const output = await interact(["init"], [["Choose sign-ins", down + space], ["Agent Plan method", "r"]], extra);
     expect(output).toContain(`Agent Plan at http://127.0.0.1:${port}/v1`);
     expect(output).not.toContain("Create starter catalog");
     const file = path.join(home, "models.json");
@@ -188,7 +189,7 @@ it("only saves confirmed Agent Plan chat models, preserving gateway IDs and exis
     });
     expect(fs.existsSync(path.join(home, "settings.json"))).toBe(false);
     expect(fs.existsSync(path.join(home, "auth.json"))).toBe(false);
-    expect(await interact(["init"], [["Add or change", ""]], extra)).not.toContain("Log in now?");
+    expect(await interact(["init"], [["Add or change", ""]], extra)).not.toContain("Choose sign-ins");
     expect(fs.readFileSync(file, "utf8")).toBe(saved);
     const turn = await promisify(execFile)(process.execPath, [cli, "-p", "echo model"], { cwd: home, env: env(), timeout: 4000 });
     expect(turn.stdout).toContain("agent-plan/test");
@@ -215,7 +216,7 @@ it("links Codex only by consent and uses the current account for GPT without per
   }
   writeLogin("account", "fixture-key");
   const before = fs.readFileSync(file, "utf8");
-  const output = await interact(["init"], [["Log in now?", "c"], ["Allow read-only reuse", "y"], ["Create starter catalog", "n"]]);
+  const output = await interact(["init"], [["Choose sign-ins", space], ["Allow read-only reuse", "y"], ["Create starter catalog", "n"]]);
   expect(output).toContain("Agent Plan");
   expect(fs.existsSync(path.join(home, "settings.json"))).toBe(false);
   expect(output).not.toContain("Authentication methods");
@@ -260,7 +261,7 @@ it("runs the selected Agent Plan login helpers before discovery and preserves ot
     if (!addr || typeof addr === "string") throw new Error("Missing port");
     fs.mkdirSync(path.join(home, ".codex"));
     fs.writeFileSync(path.join(home, ".codex", "auth.json"), JSON.stringify({ tokens: { account_id: "fixture", access_token: "fixture-key" } }));
-    await interact(["init"], [["Add or change", "c,a"], ["Allow read-only reuse", "y"], ["Agent Plan method", "l"], ["Account CLI executable", "account-cli"]], {
+    await interact(["init"], [["Add or change", space + down + space], ["Allow read-only reuse", "y"], ["Agent Plan method", "l"], ["Account CLI executable", "account-cli"]], {
       PATH: home, FREELOOP_AGENT_PLAN_PORT: String(addr.port),
     });
     expect(fs.readFileSync(log, "utf8")).toBe("account-cli auth login\nmagpie plugin login agent-plan\n");
@@ -273,10 +274,13 @@ it("does not link a declined Codex login", async () => {
   fs.mkdirSync(path.join(home, ".codex"));
   fs.writeFileSync(path.join(home, ".codex", "auth.json"), JSON.stringify({ tokens: { account_id: "test", access_token: "fixture-key" } }));
   const child = spawn(process.execPath, [...terminal, cli, "init"], { cwd: home, env: env(), timeout: 4000 });
-  let output = "";
+  let output = "", picked = false;
   child.stdout.on("data", data => {
     output += data;
-    if (data.toString().includes("Log in now?")) child.stdin.write("c\n");
+    if (!picked && output.includes("Choose sign-ins")) {
+      picked = true;
+      child.stdin.write(" \n");
+    }
     if (data.toString().includes("Allow read-only reuse")) child.stdin.write("n\n");
     if (output.includes("Method [1]")) child.kill();
   });
@@ -288,17 +292,8 @@ it("does not link a declined Codex login", async () => {
 
 it("does not save a gateway after a failed plugin login", async () => {
   fs.writeFileSync(path.join(home, "magpie"), "#!/bin/sh\nexit 7\n", { mode: 0o700 });
-  const child = spawn(process.execPath, [...terminal, cli, "init"], {
-    cwd: home, env: { ...env(), PATH: home, FREELOOP_AGENT_PLAN_PORT: "42532" }, timeout: 4000,
-  });
-  child.stdout.on("data", data => {
-    if (data.toString().includes("Log in now?")) child.stdin.write("a\n");
-    if (data.toString().includes("Agent Plan method")) child.stdin.write("p\n");
-  });
-  let error = "";
-  child.stderr.on("data", data => { error += data; });
-  expect((await once(child, "close"))[0]).toBe(1);
-  expect(error).toContain("magpie login failed (7)");
+  await interact(["init"], [["Choose sign-ins", down + space], ["Agent Plan method", "p"]],
+    { PATH: home, FREELOOP_AGENT_PLAN_PORT: "42532" }, "magpie login failed (7)");
   expect(fs.existsSync(path.join(home, "models.json"))).toBe(false);
 });
 
@@ -342,7 +337,7 @@ it.each(repeatCases)("checks Agent Plan auto via $method with $scope settings", 
     const addr = server.address();
     if (!addr || typeof addr === "string") throw new Error("Missing port");
     const extra = { PATH: home, FREELOOP_AGENT_PLAN_PORT: String(addr.port) };
-    await interact(["init"], [["Log in now?", "a"], ["Agent Plan method", "r"]], extra);
+    await interact(["init"], [["Choose sign-ins", down + space], ["Agent Plan method", "r"]], extra);
     const file = path.join(home, "models.json");
     const original = fs.readFileSync(file, "utf8");
     const user = path.join(home, "settings.json");
@@ -359,7 +354,7 @@ it.each(repeatCases)("checks Agent Plan auto via $method with $scope settings", 
       : { defaultProvider: "agent-plan", defaultModel: "agent-plan/old", other: 42 }));
     const init = ["init", "--cwd", cwd];
     const steps = (): [string, string][] => {
-      const answers: [string, string][] = [["Add or change", "a"], ["Agent Plan method", method]];
+      const answers: [string, string][] = [["Add or change", down + space], ["Agent Plan method", method]];
       if (method === "l") answers.push(["Account CLI executable", "account-cli"]);
       return answers;
     };
@@ -452,7 +447,7 @@ it.each(["init", "login"])("detects Codex and completes multiple selections in %
   fs.mkdirSync(path.join(home, ".codex"));
   fs.writeFileSync(path.join(home, ".codex", "auth.json"), JSON.stringify({ tokens: { account_id: "test", access_token: "fixture-key" } }));
   const steps: [string, string][] = [
-    ["combine with commas", "c,x"], ["Choose c, a, y", "c, y,c"], ["Allow read-only reuse", "y"],
+    ["Choose sign-ins", ""], ["Space to select", space + down + space + space + down + space], ["Allow read-only reuse", "y"],
     ["Provider (number or ID)", "openai"], ["Enter API key", "fixture-key"],
   ];
   if (command === "init") steps.push(["Create starter catalog", "n"]);
@@ -460,8 +455,17 @@ it.each(["init", "login"])("detects Codex and completes multiple selections in %
   expect(output).toContain("Codex CLI detected");
   expect(output).toContain("Agent Plan");
   expect(output).not.toContain("Default model (");
+  expect(output).toContain("Selected: Codex, Other providers");
+  expect(output).toContain("[x] Agent Plan");
   expect(output).not.toContain("gpt-5.4");
   expect(output.includes("Native sandbox")).toBe(command === "init");
   expect(fs.existsSync(path.join(home, "settings.json"))).toBe(false);
   expect(Object.keys(JSON.parse(fs.readFileSync(path.join(home, "auth.json"), "utf8"))).sort()).toEqual(["openai", "openai-codex"]);
+});
+
+it("restores the cursor and leaves no login behind on Ctrl+C", async () => {
+  const output = await interact(["login"], [["Choose sign-ins", space + "\x03"]], {}, "Sign-in cancelled");
+  expect(output).toContain("[x] Codex");
+  expect(output).toContain("\x1b[?25h");
+  expect(fs.readdirSync(home)).toEqual([]);
 });

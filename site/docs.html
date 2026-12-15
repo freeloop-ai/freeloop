@@ -223,8 +223,8 @@ freeloop doctor   <span class="c"><span lang="en"># runtime, sandbox backend, pr
   <p lang="en">FreeLoop keeps saved logins in <code>auth.json</code>, custom endpoints and model IDs in <code>models.json</code>, and your startup choice in <code>settings.json</code>. The user directory defaults to <code>~/.freeloop/</code>. Set <code>FREELOOP_HOME</code> to use a different directory.</p>
   <p lang="zh-CN">FreeLoop 用 <code>auth.json</code> 保存登录信息，用 <code>models.json</code> 定义自建服务地址和模型 ID，用 <code>settings.json</code> 指定启动时的默认选择。用户目录默认为 <code>~/.freeloop/</code>，可通过 <code>FREELOOP_HOME</code> 更改。</p>
   <h3 id="builtin-models"><span lang="en">Sign in and test a model</span><span lang="zh-CN">登录并验证模型</span></h3>
-  <p lang="en">In <code>freeloop login</code> or <code>freeloop init</code>, choose <code>y</code> for the provider list or <code>c,a</code> to set up Codex and Agent Plan together. You can also sign in directly. Choose one of these commands.</p>
-  <p lang="zh-CN">运行 <code>freeloop login</code> 或 <code>freeloop init</code>，输入 <code>y</code> 查看服务列表，或用 <code>c,a</code> 依次配置 Codex 和 Agent Plan。也可以按账号类型选择下面一条命令直接登录。</p>
+  <p lang="en">In <code>freeloop login</code> or <code>freeloop init</code>, move with ↑ and ↓, press Space to toggle each choice and Enter to confirm. Esc cancels. You can also sign in directly. Choose one of these commands.</p>
+  <p lang="zh-CN">运行 <code>freeloop login</code> 或 <code>freeloop init</code>，用 ↑ ↓ 移动，空格勾选或取消勾选，回车确认，Esc 退出。也可以按账号类型选择下面一条命令直接登录。</p>
   <p lang="en"><strong>OpenAI API key.</strong> Enter it at the prompt, or skip login if your shell already exports <code>OPENAI_API_KEY</code>.</p>
   <p lang="zh-CN"><strong>OpenAI API 密钥。</strong>按提示输入密钥。如果当前终端已设置 <code>OPENAI_API_KEY</code>，可以跳过登录。</p>
   <div class="code"><button class="copy" type="button">Copy</button><pre>freeloop login openai</pre></div>

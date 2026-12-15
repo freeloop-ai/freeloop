@@ -84,10 +84,8 @@ export async function findAgentPlan(port = process.env.FREELOOP_AGENT_PLAN_PORT 
 
 type Ask = (question: string) => Promise<string>;
 
-export function initShortcuts() {
-  const detected = hasCodexClient() || fs.existsSync(codexLoginPath() ?? "");
-  console.log(`  c  ${detected ? "Codex CLI detected. " : "Codex. "}Reuse a local ChatGPT login or sign in separately.`);
-  console.log("  a  Agent Plan. Sign in or reuse existing credentials with Magpie.");
+export function detectCodex() {
+  return hasCodexClient() || fs.existsSync(codexLoginPath() ?? "");
 }
 
 export async function linkCodex(ask: Ask) {

@@ -127,9 +127,9 @@ Options:
     init: `Usage: freeloop init
 
 Check the runtime and providers, sign in and optionally create ~/.freeloop/models.json.
-Combine choices with commas (c,a). Use -m <id> or /model later.
-Choose c to authorize reuse of a local Codex login or sign in separately.
-Choose a to log in to Agent Plan or reuse a local account or gateway through Magpie.
+Move with the arrow keys, toggle with Space and confirm with Enter. Esc cancels.
+Choose Codex to authorize reuse of a local Codex login or sign in separately.
+Choose Agent Plan to sign in or reuse a local account or gateway through Magpie.
 Set FREELOOP_AGENT_PLAN_PORT to change the loopback port (default 42532, 0 disables discovery).`,
     login: `Usage: freeloop login [provider] [--method oauth|device|api-key] [--api-key <val> | --key-stdin] [--enterprise-domain <host>] [--no-browser] [--list] [--json]
 
