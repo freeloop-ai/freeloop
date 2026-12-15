@@ -4,7 +4,6 @@
 .flp .p{fill:#FAF7F2}
 .flp .pn{fill:#F1ECE3;stroke:#DFD9CE;stroke-width:1.25}
 .flp .k{fill:none;stroke:#151413;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.flp .k1{fill:none;stroke:#151413;stroke-width:1.4;stroke-linecap:round}
 .flp .hr{fill:none;stroke:#DFD9CE;stroke-width:1.2}
 .flp .a{fill:none;stroke:#9E2A2B;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .flp .ad{fill:#9E2A2B}
@@ -28,15 +27,14 @@
 <line class="hr" x1="72" y1="118" x2="1208" y2="118"/>
 
 <!-- Left column -->
-<text class="tk fs" x="72" y="248" font-size="72" letter-spacing="-1.4">Less harness<tspan class="ta">.</tspan></text>
-<text class="tk fs" x="72" y="330" font-size="72" letter-spacing="-1.4">Fewer tokens<tspan class="ta">.</tspan></text>
-<text class="t2 fs" x="74" y="394" font-size="25">We believe the best harness is no harness at all.</text>
-<line class="k1" x1="74" y1="454" x2="122" y2="454"/>
-<text class="tg fm" x="74" y="488" font-size="16" letter-spacing="1.2">FIG. 1 — PROOF, THIRD REVISION. STET.</text>
+<text class="tk fs" x="72" y="274" font-size="72" letter-spacing="-1.4">Less harness<tspan class="ta">.</tspan></text>
+<text class="tk fs" x="72" y="356" font-size="72" letter-spacing="-1.4">Fewer tokens<tspan class="ta">.</tspan></text>
+<text class="t2 fs" x="74" y="418" font-size="25">We believe the best harness</text>
+<text class="t2 fs" x="74" y="452" font-size="25">is no harness at all.</text>
 
-<!-- Right column: Stet Galley Proof -->
+<!-- Right column: System Prompt -->
 <rect class="pn" x="640" y="156" width="568" height="352"/>
-<text class="tg fm" x="674" y="196" font-size="15" letter-spacing="1.4">GALLEY PROOF · SYSTEM PROMPT · REV. 3</text>
+<text class="tg fm" x="674" y="196" font-size="15" letter-spacing="1.4">SYSTEM PROMPT</text>
 <line class="hr" x1="674" y1="214" x2="1174" y2="214"/>
 <text class="tk fs" x="674" y="268" font-size="26" textLength="242" lengthAdjust="spacingAndGlyphs">You are an agent with</text>
 <text class="tg fs" x="926" y="268" font-size="26" textLength="204" lengthAdjust="spacingAndGlyphs">a planner, a router,</text>
