@@ -90,7 +90,7 @@ Choose Agent Plan only if you trust the displayed gateway to receive prompts. St
 **From a GitHub Release:**
 
 ```bash
-tag=v0.1.0
+tag=v0.1.1
 archive="freeloop-ai-cli-${tag#v}.tgz"
 gh release download "$tag" --repo freeloop-ai/freeloop --pattern "$archive"
 npm install -g "./$archive"
