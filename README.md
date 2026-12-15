@@ -193,6 +193,12 @@ Full CLI reference, configuration files (`auth.json`, `models.json`, `mcp.json`,
 
 ---
 
+## Releasing (maintainers)
+
+1. On a branch from `main`, run `make release-prepare VERSION=0.1.2` with the intended version. Review the diff and open a PR. For a candidate such as `0.1.2-rc.1`, the download examples stay on the stable version.
+2. After merge, update your checkout to the latest `main` and run `make release-check`. This previews the tag from `package.json` and checks the working tree, public GitHub origin, remote commit and tag availability.
+3. Run `make release` to repeat the checks and push just that tag. Follow the [Release workflow](https://github.com/freeloop-ai/freeloop/actions/workflows/release.yml) for npm publication (`latest` or `next`) and the GitHub Release.
+
 ## Acknowledgments & License
 
 In the lineage of [FreeHand](https://github.com/microsoft/FreeHand), [pi](https://pi.dev), and Codex.
