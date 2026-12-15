@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import os from "node:os";
 import type { ReasoningEffort } from "../../core/types.js";
 import fs from "node:fs";
@@ -34,6 +35,8 @@ export interface LoadedFreeloopSettings {
   settings: FreeloopSettings;
   userPath: string;
   projectPath?: string;
+  /** Present when either effective routing key comes from project settings. */
+  projectDefaultsPath?: string;
   loadedPaths: string[];
   /** Resolved extension paths declared in user-global `~/.freeloop/settings.json`. */
   userExtensions: string[];
@@ -175,6 +178,7 @@ export function loadFreeloopSettings(options: LoadSettingsOptions = {}): LoadedF
     settings: merged,
     userPath,
     projectPath,
+    projectDefaultsPath: project?.provider || project?.model ? projectPath : undefined,
     loadedPaths,
     userExtensions,
     projectExtensions,
@@ -184,9 +188,13 @@ export function loadFreeloopSettings(options: LoadSettingsOptions = {}): LoadedF
 export function saveFreeloopSettings(settings: FreeloopSettings, filePath: string): void {
   const resolved = path.resolve(filePath);
   fs.mkdirSync(path.dirname(resolved), { recursive: true });
-  const tmp = `${resolved}.tmp`;
+  const tmp = `${resolved}.${randomUUID()}.tmp`;
   const { model, provider, ...rest } = settings;
   const stored = { ...rest, defaultProvider: provider, defaultModel: model };
-  fs.writeFileSync(tmp, JSON.stringify(stored, null, 2) + "\n", "utf-8");
-  fs.renameSync(tmp, resolved);
+  const fd = fs.openSync(tmp, "wx", 0o600);
+  try {
+    try { fs.writeFileSync(fd, JSON.stringify(stored, null, 2) + "\n"); }
+    finally { fs.closeSync(fd); }
+    fs.renameSync(tmp, resolved);
+  } finally { fs.rmSync(tmp, { force: true }); }
 }

@@ -317,8 +317,9 @@ it("honors logout even when a running process has cached the linked provider", a
   })).rejects.toThrow("authorization changed");
 });
 
-const repeatCases = ["r", "p", "l"].flatMap(method => [false, true].map(savedOld => ({ method, savedOld })));
-it.each(repeatCases)("checks Agent Plan auto via $method with savedOld=$savedOld", async ({ method, savedOld }) => {
+const repeatCases = ["r", "p", "l"].flatMap(method => ["auto", "user"].map(scope => ({ method, scope })));
+repeatCases.push({ method: "r", scope: "canonical" }, { method: "r", scope: "legacy" }, { method: "r", scope: "both" });
+it.each(repeatCases)("checks Agent Plan auto via $method with $scope settings", async ({ method, scope }) => {
   for (const name of ["account-cli", "magpie"]) {
     fs.writeFileSync(path.join(home, name), "#!/bin/sh\nexit 0\n", { mode: 0o700 });
   }
@@ -344,25 +345,52 @@ it.each(repeatCases)("checks Agent Plan auto via $method with savedOld=$savedOld
     await interact(["init"], [["Log in now?", "a"], ["Agent Plan method", "r"]], extra);
     const file = path.join(home, "models.json");
     const original = fs.readFileSync(file, "utf8");
-    const settings = path.join(home, "settings.json");
-    if (savedOld) fs.writeFileSync(settings, JSON.stringify({ defaultProvider: "agent-plan", defaultModel: "agent-plan/old" }));
+    const user = path.join(home, "settings.json");
+    const project = scope === "canonical" || scope === "legacy" || scope === "both";
+    const cwd = project ? path.join(home, "workspace") : home;
+    const settings = project ? path.join(cwd, ".freeloop", "settings.json") : user;
+    const defaults = JSON.stringify({ defaultProvider: "openai", defaultModel: "gpt-5", maxTurns: 7 });
+    if (project) {
+      fs.mkdirSync(path.dirname(settings), { recursive: true });
+      fs.writeFileSync(user, defaults);
+    }
+    if (scope !== "auto") fs.writeFileSync(settings, JSON.stringify(scope === "legacy"
+      ? { provider: "agent-plan", model: "agent-plan/old", other: 42 }
+      : { defaultProvider: "agent-plan", defaultModel: "agent-plan/old", other: 42 }));
+    const init = ["init", "--cwd", cwd];
     const steps = (): [string, string][] => {
       const answers: [string, string][] = [["Add or change", "a"], ["Agent Plan method", method]];
       if (method === "l") answers.push(["Account CLI executable", "account-cli"]);
       return answers;
     };
     ids = ["agent-plan/new", "agent-plan/kept"];
-    const output = await interact(["init"], [...steps(), ["Replacement model (", ""], ["Choose an available model", "1"]], extra);
+    const repair = steps();
+    repair.push(["Replacement model (", ""], ["Choose an available model", "1"]);
+    if (project) {
+      const before = fs.readFileSync(settings, "utf8");
+      const declined = await interact(init, [...steps(), ["Replacement model (", "1"], ["Save agent-plan/kept to", ""]], extra);
+      expect(declined).toContain(settings);
+      expect(fs.readFileSync(settings, "utf8")).toBe(before);
+      expect(fs.readFileSync(user, "utf8")).toBe(defaults);
+      repair.push(["Save agent-plan/kept to", scope === "both" ? "2" : "1"]);
+    }
+    const output = await interact(init, repair, extra);
     expect(output).toContain("1. agent-plan/kept");
     expect(output).not.toContain("agent-plan/old");
     const saved = fs.readFileSync(settings, "utf8");
     expect(JSON.parse(saved).defaultModel).toBe("agent-plan/kept");
-    await promisify(execFile)(process.execPath, [cli, "-p", "hi"], { cwd: home, env: env(), timeout: 4000 });
+    if (project) {
+      expect(JSON.parse(saved)).toEqual({ defaultProvider: "agent-plan", defaultModel: "agent-plan/kept", other: 42 });
+      if (scope === "both") {
+        expect(JSON.parse(fs.readFileSync(user, "utf8"))).toEqual({ defaultProvider: "agent-plan", defaultModel: "agent-plan/kept", maxTurns: 7 });
+      } else expect(fs.readFileSync(user, "utf8")).toBe(defaults);
+    }
+    await promisify(execFile)(process.execPath, [cli, "-p", "hi"], { cwd, env: env(), timeout: 4000 });
     expect(requested).toEqual(["agent-plan/kept"]);
     // A live default needs no repair.
-    expect(await interact(["init"], steps(), extra)).not.toContain("Replacement model");
+    expect(await interact(init, steps(), extra)).not.toContain("Replacement model");
     ids = ["agent-plan/new"];
-    const failed = await interact(["init"], steps(), extra, "No configured Agent Plan models are available");
+    const failed = await interact(init, steps(), extra, "No configured Agent Plan models are available");
     expect(failed).not.toContain("Default model (");
     expect(fs.readFileSync(settings, "utf8")).toBe(saved);
     expect(fs.readFileSync(file, "utf8")).toBe(original);
