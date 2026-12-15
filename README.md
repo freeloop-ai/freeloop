@@ -48,7 +48,7 @@ gh release download "$tag" --pattern "$archive" &&
 
 If no release is available yet, [build from source](#from-source).
 
-Maintainers publish by pushing a `vX.Y.Z` tag pointing to a commit on `main` whose `package.json` version matches the tag. The release workflow builds and tests that commit, smoke-tests the `@freeloop-ai/cli` tarball (verifying the `freeloop` binary and package exports), publishes `@freeloop-ai/cli` to npm (using the `NPM_TOKEN` secret or npm Trusted Publishing), and attaches the verified tarball to the GitHub Release.
+Maintainers publish by pushing a `vX.Y.Z` (or prerelease `vX.Y.Z-rc.N`) tag pointing to a commit on `main` whose `package.json` version matches the tag. The release workflow builds and tests that commit, smoke-tests the `@freeloop-ai/cli` tarball (verifying the `freeloop` binary and package exports), publishes `@freeloop-ai/cli` to npm with provenance via npm Trusted Publishing (`latest` for stable tags, `next` for prereleases), and attaches the verified tarball to the GitHub Release.
 
 ## Quick Start
 

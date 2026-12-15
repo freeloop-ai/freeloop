@@ -21,17 +21,27 @@ jobs:
           version: 9.15.9
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - name: Check release tag
+        id: tag
         shell: bash
         run: |
           set -euo pipefail
           n='(0|[1-9][0-9]*)'
-          [[ "$GITHUB_REF_NAME" =~ ^v${n}\.${n}\.${n}$ ]]
+          pre='(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?'
+          [[ "$GITHUB_REF_NAME" =~ ^v${n}\.${n}\.${n}${pre}$ ]]
+          version="${GITHUB_REF_NAME#v}"
           test "$(node -p "require('./package.json').name")" = "@freeloop-ai/cli"
-          test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+          test "$version" = "$(node -p "require('./package.json').version")"
           git merge-base --is-ancestor HEAD origin/main
+          if [[ "$version" == *-* ]]; then
+            echo "dist_tag=next" >> "$GITHUB_OUTPUT"
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "dist_tag=latest" >> "$GITHUB_OUTPUT"
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
       - run: pnpm run build
@@ -51,23 +61,30 @@ jobs:
           node --input-type=module -e 'import { FreeLoopKernel } from "@freeloop-ai/cli"; import assert from "node:assert/strict"; assert.equal(typeof FreeLoopKernel, "function")'
           test -s node_modules/@freeloop-ai/cli/dist/index.d.ts
           test -s node_modules/@freeloop-ai/cli/LICENSE
-      - name: Publish to npm
+      - name: Publish to npm via Trusted Publishing
         shell: bash
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set -euo pipefail
+          npm_version="$(npm --version)"
+          echo "Using npm ${npm_version}"
+          node -e '
+            const [maj, min, pat] = process.argv[1].split(".").map(Number);
+            const ok = maj > 11 || (maj === 11 && (min > 5 || (min === 5 && pat >= 1)));
+            if (!ok) {
+              console.error(`npm >= 11.5.1 is required for Trusted Publishing, got ${process.argv[1]}`);
+              process.exit(1);
+            }
+          ' "$npm_version"
           archive="freeloop-ai-cli-${GITHUB_REF_NAME#v}.tgz"
-          if [ -n "$NPM_TOKEN" ]; then
-            NPM_CONFIG_USERCONFIG="$(mktemp)"
-            trap 'rm -f "$NPM_CONFIG_USERCONFIG"' EXIT
-            chmod 600 "$NPM_CONFIG_USERCONFIG"
-            printf '//registry.npmjs.org/:_authToken=%s\n' "$NPM_TOKEN" > "$NPM_CONFIG_USERCONFIG"
-            export NPM_CONFIG_USERCONFIG
-          fi
-          npm publish "$RUNNER_TEMP/$archive" --access public
+          npm publish "$RUNNER_TEMP/$archive" --access public --provenance --tag "${{ steps.tag.outputs.dist_tag }}"
       - name: Publish GitHub Release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/freeloop-ai-cli-${GITHUB_REF_NAME#v}.tgz" --verify-tag --generate-notes
+        run: |
+          set -euo pipefail
+          extra_args=()
+          if [ "${{ steps.tag.outputs.prerelease }}" = "true" ]; then
+            extra_args+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/freeloop-ai-cli-${GITHUB_REF_NAME#v}.tgz" --verify-tag --generate-notes "${extra_args[@]}"
