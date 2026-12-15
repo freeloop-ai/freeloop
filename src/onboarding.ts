@@ -3,7 +3,7 @@ import readline from "node:readline";
 import { initShortcuts, linkCodex, setupAgentPlan } from "./init-providers.js";
 import { version } from "./version.js";
 import {
-  AuthStorage, detectSandboxCapabilities, discoverLocalProviders, findBuiltinProvider, loadModelsConfigFile,
+  AuthStorage, detectSandboxCapabilities, discoverLocalProviders, findBuiltinProvider, loadFreeloopSettings, loadModelsConfigFile, ProviderRouter,
   resolveModelsConfigPath, resolveUserSettingsPath, sanitizeProviders, saveFreeloopSettings,
 } from "./index.js";
 import { createPromptHelper, modelsCommand, runInteractiveLogin } from "./modules/discovery-router/cli.js";
@@ -86,7 +86,8 @@ export async function onboard(mode: "init" | "repl", currentModel?: string) {
           if (!providerArg && !/^(y|yes)?$/.test(answer)) throw new Error(missingProvider);
           id = (await runInteractiveLogin({ rl, providerArg })).providerId;
         }
-        const provider = discoverLocalProviders().find(p => p.id === id);
+        const configured = discoverLocalProviders();
+        const provider = configured.find(p => p.id === id);
         if (!provider) throw new Error("Login saved. Configure the provider in models.json and run freeloop models validate.");
         if (answer !== "a") console.log(`Signed in to ${provider.id}.`);
         const models = liveModels ? provider.models.filter(model => liveModels.has(model.id)) : provider.models;
@@ -94,12 +95,28 @@ export async function onboard(mode: "init" | "repl", currentModel?: string) {
           throw new Error("No configured Agent Plan models are available at this gateway. Update the agent-plan models in models.json and run freeloop init again.");
         }
         if ((init || !currentModel) && models.length) {
+          // Enter keeps settings intact, so check the route a fresh CLI process would use.
+          let requireChoice = false;
+          if (liveModels) {
+            const { settings } = loadFreeloopSettings({ cwd: process.cwd() });
+            if (!settings.provider || settings.provider === id) {
+              const target = new ProviderRouter({ providers: configured }).resolve({
+                sessionId: "init", turn: 1, promptPreview: "", requestedModel: settings.model, requestedProviderId: settings.provider,
+              });
+              requireChoice = target.provider.id === id && !liveModels.has(target.model);
+            }
+          }
+          if (requireChoice) console.log("The current Agent Plan default is unavailable. Select a replacement.");
           models.forEach(({ id }, i) => console.log(`  ${i + 1}. ${id}`));
           while (true) {
-            const choice = (await ask("Default model (number or ID, Enter for auto): ")).trim();
-            if (!choice) break;
+            const prompt = requireChoice ? "Default model (number or ID, required): " : "Default model (number or ID, Enter for auto): ";
+            const choice = (await ask(prompt)).trim();
+            if (!choice && !requireChoice) break;
             const selected = models.find(({ id }, i) => id === choice || String(i + 1) === choice);
-            if (!selected) { console.log("Select a listed model or press Enter."); continue; }
+            if (!selected) {
+              console.log(requireChoice ? "Choose an available model by number or ID." : "Select a listed model or press Enter.");
+              continue;
+            }
             currentModel = id === "openai-codex" ? `${id}/${selected.id}` : selected.id;
             saveDefault(currentModel);
             break;
