@@ -22,7 +22,7 @@ export interface OAuthCredential {
   [key: string]: unknown;
 }
 
-export type AuthCredential = ApiKeyCredential | OAuthCredential;
+export type AuthCredential = ApiKeyCredential | OAuthCredential | { type: "codex_cli"; file: string; accountId: string };
 export type AuthStorageData = Record<string, AuthCredential>;
 
 export interface CredentialSummary {
@@ -87,6 +87,11 @@ function isLockStaleAndDead(filePath: string, staleMs: number): boolean {
 export function normalizeAuthCredential(raw: unknown): AuthCredential | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const obj = raw as Record<string, unknown>;
+  if (obj.type === "codex_cli") {
+    if (typeof obj.file !== "string" || !path.isAbsolute(obj.file) || path.basename(obj.file) !== "auth.json" ||
+        typeof obj.accountId !== "string" || !/^[\w-]+$/.test(obj.accountId)) return;
+    return { type: "codex_cli", file: obj.file, accountId: obj.accountId };
+  }
   if (obj.type === "oauth" || (typeof obj.access === "string" && typeof obj.refresh === "string")) {
     const access = typeof obj.access === "string" ? obj.access.trim() : "";
     const refresh = typeof obj.refresh === "string" ? obj.refresh.trim() : "";
@@ -246,6 +251,7 @@ export class AuthStorage {
     return Object.entries(all)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([providerId, cred]) => {
+        if (cred.type === "codex_cli") return { providerId, type: cred.type };
         if (cred.type === "oauth") {
           return {
             providerId,

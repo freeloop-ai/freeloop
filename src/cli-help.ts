@@ -125,7 +125,8 @@ Options:
 
 Check the runtime and providers. In a terminal, sign in if needed, choose a default model
 and optionally create ~/.freeloop/models.json. Existing catalogs are preserved.
-When offered, choose c for separate Codex sign-in or a to save the local Agent Plan catalog.
+Choose c to authorize reuse of a local Codex login or sign in separately.
+Choose a to log in to Agent Plan or reuse a local account or gateway through Magpie.
 Set FREELOOP_AGENT_PLAN_PORT to change the loopback port (default 42532, 0 disables discovery).`,
     login: `Usage: freeloop login [provider] [--method oauth|device|api-key] [--api-key <val> | --key-stdin] [--enterprise-domain <host>] [--no-browser] [--list] [--json]
 

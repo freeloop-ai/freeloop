@@ -1,3 +1,4 @@
+import { CODEX_URL } from "./codex-login.js";
 import type { ModelSpec, ProviderApi } from "../../core/types.js";
 
 export interface BuiltinProviderDefinition {
@@ -58,7 +59,7 @@ export const BUILTIN_PROVIDERS: readonly BuiltinProviderDefinition[] = [
     aliases: ["codex", "chatgpt"],
     name: "OpenAI Codex (ChatGPT Subscription)",
     api: "openai-responses",
-    baseUrl: "https://chatgpt.com/backend-api/codex",
+    baseUrl: CODEX_URL,
     envVars: [],
     supportsOAuth: true,
     oauthMethods: ["oauth", "device"],
@@ -71,6 +72,7 @@ export const BUILTIN_PROVIDERS: readonly BuiltinProviderDefinition[] = [
       { id: "gpt-5-codex", name: "GPT-5 Codex", reasoning: true, input: ["text", "image"], contextWindow: 400_000, maxOutputTokens: 128_000 },
       { id: "gpt-5.1-codex", name: "GPT-5.1 Codex", reasoning: true, input: ["text", "image"], contextWindow: 400_000, maxOutputTokens: 128_000 },
       { id: "gpt-5.2-codex", name: "GPT-5.2 Codex", reasoning: true, input: ["text", "image"], contextWindow: 400_000, maxOutputTokens: 128_000 },
+      { id: "gpt-5.4", name: "GPT-5.4", reasoning: true, input: ["text", "image"], contextWindow: 400_000, maxOutputTokens: 128_000 },
     ],
     defaultModel: "gpt-5-codex",
   },
