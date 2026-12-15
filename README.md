@@ -45,6 +45,8 @@ freeloop models list
 freeloop --provider openai -m gpt-5-mini -p "Reply with OK"
 ```
 
+For OpenAI Responses streams, FreeLoop retries transient server errors and disconnects before a terminal event on the same provider. By default, the current request gets up to two retries shared with HTTP and connection failures. Completed local tools are not run again. A retry can incur another model charge. Live clients may already have displayed partial text, but only the successful attempt enters the transcript.
+
 **Choose how long the selection lasts.**
 
 - **One command:** `--provider openai -m gpt-5-mini` pins both IDs for that run. `--model` is the long form of `-m`.
