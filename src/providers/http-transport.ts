@@ -23,6 +23,7 @@ import {
   userAgent,
 } from "./wire-format.js";
 
+import { fetchChecked, fetchWithRetries, StreamFailure } from "./http-retry.js";
 import { completeGemini } from "./gemini.js";
 import { ProviderOAuthManager, resolveDefaultOAuthTokenStorePath } from "./oauth-refresh.js";
 import { readAuthStoreFile, resolveAuthStorePath } from "../modules/discovery-router/auth-storage.js";
@@ -31,7 +32,7 @@ import { resolveConfigValue } from "../modules/discovery-router/resolve-config-v
 export { ProviderRequestError, ProviderOAuthManager, resolveDefaultOAuthTokenStorePath };
 
 export interface HttpModelTransportOptions {
-  /** Number of bounded same-provider retries on transient 408/429/5xx/network errors (default: 2). */
+  /** Number of bounded same-provider retries on transient HTTP, network and Responses stream errors (default: 2). */
   maxRetries?: number;
   /** Base backoff delay in ms for same-provider retries (default: 500). */
   retryBaseDelayMs?: number;
@@ -242,7 +243,26 @@ export class HttpModelTransport implements ModelTransport {
       },
     );
 
-    const res = await fetchChecked(url, { method: "POST", ...(codex ? { redirect: "error" } : {}), headers, body: JSON.stringify(body), signal: request.signal }, provider.id, this.maxRetries, this.retryBaseDelayMs);
+    const init: RequestInit = {
+      method: "POST", ...(codex ? { redirect: "error" } : {}), headers, body: JSON.stringify(body), signal: request.signal,
+    };
+    // Live deltas cannot be retracted. After partial output, publish only the successful
+    // replacement, skipping any prefix the consumer already saw.
+    const shown = { text: "", reasoning: "" };
+    return fetchWithRetries(url, init, provider.id, this.maxRetries, this.retryBaseDelayMs, async res => {
+      const recovering = Boolean(shown.text || shown.reasoning);
+      const result = await this.readResponses(res, provider, request, recovering ? undefined : shown);
+      if (recovering) {
+        publishReplacement(shown.reasoning, result.reasoning ?? "", request.onReasoningDelta);
+        publishReplacement(shown.text, result.text, request.onTextDelta);
+      }
+      return result;
+    });
+  }
+
+  private async readResponses(
+    res: Response, provider: ProviderConfig, request: ModelTurnRequest, live?: { text: string; reasoning: string },
+  ): Promise<ModelTurnResponse> {
     if (!(res.headers.get("content-type") ?? "").includes("text/event-stream")) {
       return parseOpenAIResponsesObject((await res.json()) as Record<string, unknown>, provider.id, request.model);
     }
@@ -255,18 +275,35 @@ export class HttpModelTransport implements ModelTransport {
     const toolCallsByItemId = new Map<string, { callId: string; name: string; args: string }>();
     const usage: UsageMetrics = { inputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0, outputTokens: 0 };
 
-    for await (const ev of iterateSse(res.body!)) {
-      if (!ev.data || ev.data === "[DONE]") continue;
-      let payload: Record<string, unknown>;
-      try { payload = JSON.parse(ev.data) as Record<string, unknown>; } catch { continue; }
+    let terminal = false;
+    if (!res.body) throw new StreamFailure("Responses stream has no body", { retryable: true, providerId: provider.id });
+    for await (const ev of iterateSse(res.body, provider.id)) {
+      const failureEvent = ev.event === "error" || ev.event === "response.failed";
+      if (!failureEvent && ev.data === "[DONE]") break;
+      let data: unknown;
+      try { data = JSON.parse(ev.data); } catch { data = ev.data; }
+      if (!data || typeof data !== "object") {
+        if (failureEvent) throw responsesFailure(ev.data, provider.id);
+        continue;
+      }
+      const payload = data as Record<string, unknown>;
       const type = String(payload.type ?? ev.event ?? "");
-
+      const response = payload.response as Record<string, unknown> | undefined;
+      if (failureEvent || type === "error" || type === "response.failed" || response?.status === "failed") {
+        throw responsesFailure(response?.error ?? payload.error ?? payload, provider.id);
+      }
       if (type === "response.output_text.delta" && typeof payload.delta === "string") {
         text += payload.delta;
-        request.onTextDelta?.(payload.delta);
+        if (live && request.onTextDelta) {
+          live.text = text;
+          request.onTextDelta(payload.delta);
+        }
       } else if ((type === "response.reasoning_summary_text.delta" || type === "response.reasoning_text.delta") && typeof payload.delta === "string") {
         reasoning += payload.delta;
-        request.onReasoningDelta?.(payload.delta);
+        if (live && request.onReasoningDelta) {
+          live.reasoning = reasoning;
+          request.onReasoningDelta(payload.delta);
+        }
       } else if (type === "response.output_item.added") {
         const item = payload.item as Record<string, unknown> | undefined;
         if (item?.type === "function_call") {
@@ -297,7 +334,10 @@ export class HttpModelTransport implements ModelTransport {
           }
         }
       } else if (type === "response.completed" || type === "response.done" || type === "response.incomplete") {
-        const rawResp = (payload.response as Record<string, unknown> | undefined) ?? payload;
+        const rawResp = response ?? payload;
+        if (rawResp.status !== undefined && rawResp.status !== "completed" && rawResp.status !== "incomplete") {
+          throw new ProviderRequestError(`Unexpected Responses terminal status: ${rawResp.status}`, { retryable: false, providerId: provider.id });
+        }
         const resp = type === "response.incomplete" && rawResp.status === undefined ? { ...rawResp, status: "incomplete" } : rawResp;
         const parsed = parseOpenAIResponsesObject(resp, provider.id, request.model);
         if (parsed.stopReason === "max_tokens") hitMaxTokens = true;
@@ -313,13 +353,12 @@ export class HttpModelTransport implements ModelTransport {
         if (resp.usage && typeof resp.usage === "object") {
           Object.assign(usage, parsed.usage);
         }
-      } else if (type === "error" || type === "response.failed") {
-        const errMsg = JSON.stringify(payload.error ?? payload);
-        throw new ProviderRequestError(`Responses stream error: ${errMsg}`, {
-          retryable: /rate_limit|overloaded|server_error|timeout/i.test(errMsg),
-          providerId: provider.id,
-        });
+        terminal = true;
+        break;
       }
+    }
+    if (!terminal) {
+      throw new StreamFailure("Responses stream ended before a terminal event", { retryable: true, providerId: provider.id });
     }
 
     const toolCalls = [...toolCallsByItemId.values()]
@@ -642,80 +681,25 @@ function usesAnthropicAdaptiveThinking(
   return /claude-(?:opus|sonnet)-(?:4[.-]6|[5-9])/i.test(modelId);
 }
 
-function parseRetryAfterMs(headerVal: string | null): number | undefined {
-  if (!headerVal) return undefined;
-  const seconds = Number(headerVal.trim());
-  if (Number.isFinite(seconds) && seconds >= 0) return Math.round(seconds * 1000);
-  const dateMs = Date.parse(headerVal);
-  if (Number.isFinite(dateMs)) return Math.max(0, dateMs - Date.now());
-  return undefined;
+function publishReplacement(shown: string, final: string, emit?: (delta: string) => void): void {
+  if (!emit || !final || shown === final) return;
+  emit(final.startsWith(shown) ? final.slice(shown.length) : `\n\n${final}`);
 }
 
-function sleepAbortable(ms: number, signal?: AbortSignal | null): Promise<void> {
-  if (ms <= 0) return Promise.resolve();
-  return new Promise<void>((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(signal.reason ?? new Error("Aborted"));
-      return;
-    }
-    const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort);
-      resolve();
-    }, ms);
-    const onAbort = () => {
-      clearTimeout(timer);
-      reject(signal?.reason ?? new Error("Aborted"));
-    };
-    signal?.addEventListener("abort", onAbort, { once: true });
-  });
+function responsesFailure(detail: unknown, providerId: string): StreamFailure {
+  const error = detail as { code?: unknown; type?: unknown; message?: unknown };
+  // A generic envelope must not hide a specific error type. Unknown codes stay terminal.
+  const code = [error.code, error.type].find(value =>
+    value != null && value !== "" && value !== "error" && value !== "response.failed",
+  );
+  const transient = /^(server_error|internal_server_error|server_is_overloaded|overloaded|overloaded_error|rate_limit_exceeded|rate_limit|timeout|request_timeout|upstream_stream_read_error)$/i;
+  const retryable = code !== undefined
+    ? typeof code === "string" && transient.test(code)
+    : /rate.limit|overloaded|server.error|timeout|connection lost/i.test(String(error.message ?? detail));
+  return new StreamFailure(`Responses stream error: ${JSON.stringify(detail)}`, { retryable, providerId });
 }
 
-async function fetchChecked(
-  url: string,
-  init: RequestInit,
-  providerId: string,
-  maxRetries = 2,
-  retryBaseDelayMs = 500,
-): Promise<Response> {
-  let attempt = 0;
-  while (true) {
-    let res: Response;
-    try {
-      res = await fetch(url, init);
-    } catch (err) {
-      const aborted = Boolean(init.signal?.aborted) || (err instanceof Error && err.name === "AbortError");
-      const error = new ProviderRequestError(`Network error calling ${url}: ${err instanceof Error ? err.message : String(err)}`, {
-        retryable: !aborted,
-        providerId,
-      });
-      if (!error.retryable || attempt >= maxRetries) throw error;
-      const delay = Math.min(5_000, retryBaseDelayMs * Math.pow(3, attempt));
-      attempt += 1;
-      await sleepAbortable(delay, init.signal);
-      continue;
-    }
-    if (res.ok) return res;
-    const bodyText = await res.text().catch(() => "");
-    const retryable = res.status === 429 || res.status >= 500 || res.status === 408;
-    const error = new ProviderRequestError(`HTTP ${res.status} from ${providerId}: ${bodyText.slice(0, 400)}`, {
-      status: res.status,
-      retryable,
-      providerId,
-    });
-    if (!retryable || attempt >= maxRetries || init.signal?.aborted) throw error;
-    const maxRetryDelayMs = 5_000;
-    const retryAfter = parseRetryAfterMs(res.headers.get("retry-after"));
-    if (retryAfter !== undefined && retryAfter > maxRetryDelayMs) {
-      throw error;
-    }
-    const backoff = Math.min(maxRetryDelayMs, retryBaseDelayMs * Math.pow(3, attempt));
-    const delay = retryAfter !== undefined ? Math.max(retryAfter, backoff) : backoff;
-    attempt += 1;
-    await sleepAbortable(delay, init.signal);
-  }
-}
-
-async function* iterateSse(stream: ReadableStream<Uint8Array>): AsyncGenerator<{ event?: string; data: string }> {
+async function* iterateSse(stream: ReadableStream<Uint8Array>, responsesProviderId?: string): AsyncGenerator<{ event?: string; data: string }> {
   const decoder = new TextDecoder();
   const reader = stream.getReader();
   let buffer = "";
@@ -723,7 +707,10 @@ async function* iterateSse(stream: ReadableStream<Uint8Array>): AsyncGenerator<{
   let dataLines: string[] = [];
   try {
     while (true) {
-      const { value, done } = await reader.read();
+      const { value, done } = await reader.read().catch((err: unknown) => {
+        if (!responsesProviderId || (err instanceof Error && err.name === "AbortError")) throw err;
+        throw new StreamFailure(`Responses stream interrupted: ${String(err)}`, { retryable: true, providerId: responsesProviderId });
+      });
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
       const lines = buffer.split(/\r?\n/);
@@ -744,6 +731,8 @@ async function* iterateSse(stream: ReadableStream<Uint8Array>): AsyncGenerator<{
     }
     if (dataLines.length > 0) yield { event: currentEvent, data: dataLines.join("\n") };
   } finally {
+    // A terminal event or early failure may leave an HTTP body open.
+    if (responsesProviderId) void reader.cancel().catch(() => {});
     reader.releaseLock();
   }
 }
