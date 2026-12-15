@@ -5,10 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FreeLoop — Less harness. Fewer tokens.</title>
 <meta name="description" content="FreeLoop is a minimal TypeScript agent kernel for any ACP-compatible wrapper: a ~200-word prompt, a single bash tool, and a transcript the model can edit.">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<meta property="og:title" content="FreeLoop — Less harness. Fewer tokens.">
+<meta property="og:description" content="A minimal TypeScript agent kernel: a ~200-word prompt, one bash tool, and a transcript the model can edit.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://freeloop-ai.github.io/freeloop/">
+<meta property="og:image" content="https://freeloop-ai.github.io/freeloop/og-card.svg">
+<meta name="twitter:card" content="summary_large_image">
 <script>
 (function () {
   var d = document.documentElement, l = null, t = null;
   try { l = localStorage.getItem('freeloop:lang'); t = localStorage.getItem('freeloop:theme'); } catch (e) {}
+  if (l === 'zh-CN') l = 'zh';
   if (l !== 'zh' && l !== 'en') l = /^zh/i.test(navigator.language || '') ? 'zh' : 'en';
   if (t !== 'dark' && t !== 'light') t = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
   d.lang = l === 'zh' ? 'zh-CN' : 'en';
@@ -61,7 +69,6 @@ html[lang^="zh"] .label{letter-spacing:.2em}
 /* hero */
 .hero{padding:104px 0 76px}
 h1{font-weight:400;font-size:clamp(46px,8.2vw,104px);line-height:1.02;letter-spacing:-.022em;margin:0 0 44px;max-width:11.5em}
-html[lang^="zh"] h1{font-size:clamp(40px,6.6vw,84px);line-height:1.18;letter-spacing:.01em;font-weight:500}
 h1 .dot{color:var(--accent)}
 .lede{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,4fr);gap:56px;align-items:start}
 .manifesto{font-size:clamp(21px,2.3vw,27px);line-height:1.42;margin:0;padding-left:22px;border-left:2px solid var(--accent)}
@@ -176,7 +183,7 @@ footer a{color:var(--ink)}
 
 <header class="mast">
   <a class="brand" href="#top" aria-label="FreeLoop">
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19.6 7.2A9 9 0 1 0 21 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="21" cy="7.4" r="1.7" fill="#9E2A2B"/></svg>
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19.6 7.2A9 9 0 1 0 21 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="21" cy="7.4" r="1.7" fill="var(--accent)"/></svg>
     <span>FreeLoop</span>
   </a>
   <nav class="tools">
@@ -192,7 +199,7 @@ footer a{color:var(--ink)}
 
 <main id="top">
 <section class="hero">
-  <h1><span class="en">Less harness<span class="dot">.</span><br>Fewer tokens<span class="dot">.</span></span><span class="zh">少一点外壳<span class="dot">，</span><br>把 Token 留给思考<span class="dot">。</span></span></h1>
+  <h1>Less harness<span class="dot">.</span><br>Fewer tokens<span class="dot">.</span></h1>
   <div class="lede">
     <p class="manifesto">
       <span class="en">We believe the best harness is no harness at all.</span>
