@@ -1,10 +1,12 @@
 import fs from "node:fs";
+import path from "node:path";
 import readline from "node:readline";
-import { initShortcuts, linkCodex, setupAgentPlan } from "./init-providers.js";
+import { selectLogins } from "./login-picker.js";
+import { detectCodex, linkCodex, setupAgentPlan } from "./init-providers.js";
 import { version } from "./version.js";
 import {
   AuthStorage, detectSandboxCapabilities, discoverLocalProviders, findBuiltinProvider, loadFreeloopSettings, loadModelsConfigFile, ProviderRouter,
-  resolveModelsConfigPath, resolveUserSettingsPath, sanitizeProviders, saveFreeloopSettings,
+  resolveModelsConfigPath, sanitizeProviders, saveFreeloopSettings,
 } from "./index.js";
 import { createPromptHelper, modelsCommand, runInteractiveLogin } from "./modules/discovery-router/cli.js";
 
@@ -35,8 +37,7 @@ export function requireProvider() {
   if (!hasUsableProvider(sanitizeProviders(discoverLocalProviders()))) throw new Error(missingProvider);
 }
 
-function saveDefault(provider: string, model: string) {
-  const file = resolveUserSettingsPath();
+function saveDefault(file: string, provider: string, model: string) {
   let current: Record<string, unknown> = {};
   if (fs.existsSync(file)) {
     try {
@@ -50,7 +51,51 @@ function saveDefault(provider: string, model: string) {
   console.log(`Saved default model ${model} in ${file}`);
 }
 
-export async function onboard(mode: "init" | "repl", currentModel?: string) {
+type Mode = "init" | "login" | "repl";
+
+// Only repair an existing Agent Plan route that the gateway has retired.
+async function checkAgentPlan(live: ReadonlySet<string>, mode: Mode, cwd: string, ask: (question: string) => Promise<string>) {
+  const providers = discoverLocalProviders();
+  const models = providers.find(p => p.id === "agent-plan")?.models.filter(model => live.has(model.id));
+  if (!models?.length) throw new Error("No configured Agent Plan models are available at this gateway. Update the agent-plan models in models.json and run freeloop init again.");
+  const { settings, projectDefaultsPath, userPath } = loadFreeloopSettings({ cwd });
+  if (settings.provider && settings.provider !== "agent-plan") return;
+  const target = new ProviderRouter({ providers }).resolve({
+    sessionId: "init", turn: 1, promptPreview: "", requestedModel: settings.model, requestedProviderId: settings.provider,
+  });
+  if (target.provider.id !== "agent-plan" || live.has(target.model)) return;
+  if (mode !== "init") {
+    console.warn("The current Agent Plan default is unavailable. Run freeloop init and choose Agent Plan to update it.");
+    return;
+  }
+  console.log("The current Agent Plan default is unavailable. Select a replacement.");
+  if (projectDefaultsPath) console.log(`Project override: ${JSON.stringify(projectDefaultsPath)}`);
+  models.forEach(({ id }, i) => console.log(`  ${i + 1}. ${id}`));
+  while (true) {
+    const choice = (await ask("Replacement model (number or ID): ")).trim();
+    const selected = models.find(({ id }, i) => id === choice || String(i + 1) === choice);
+    if (selected) {
+      if (!projectDefaultsPath) return saveDefault(userPath, "agent-plan", selected.id);
+      console.log(`  1. This project only (${JSON.stringify(projectDefaultsPath)})`);
+      console.log(`  2. This project and my user defaults (${JSON.stringify(userPath)})`);
+      const scope = (await ask(`Save ${selected.id} to [1/2, Enter to cancel]: `)).trim();
+      if (scope !== "1" && scope !== "2") {
+        console.log("Settings unchanged. Update the project default before using Agent Plan.");
+        return;
+      }
+      if (fs.lstatSync(projectDefaultsPath).isSymbolicLink() || fs.lstatSync(path.dirname(projectDefaultsPath)).isSymbolicLink() ||
+          (fs.existsSync(userPath) && fs.realpathSync(projectDefaultsPath) === fs.realpathSync(userPath))) {
+        throw new Error(`Cannot safely update linked project settings at ${projectDefaultsPath}.`);
+      }
+      saveDefault(projectDefaultsPath, "agent-plan", selected.id);
+      if (scope === "2") saveDefault(userPath, "agent-plan", selected.id);
+      return;
+    }
+    console.log("Choose an available model by number or ID.");
+  }
+}
+
+export async function onboard(mode: Mode, cwd = process.cwd()) {
   const init = mode === "init";
   const interactive = process.stdin.isTTY && process.stdout.isTTY;
   const report = init ? inspectRuntime() : undefined;
@@ -62,67 +107,34 @@ export async function onboard(mode: "init" | "repl", currentModel?: string) {
   }
   const providers = report?.discoveredProviders ?? sanitizeProviders(discoverLocalProviders());
   const needsLogin = !hasUsableProvider(providers);
-  if (!init && !needsLogin) return false;
-  let saved = false;
+  if (mode === "repl" && !needsLogin) return;
   if (!interactive && needsLogin) throw new Error(missingProvider);
   if (interactive) {
+    if (needsLogin && mode !== "login") console.log(providers.length ? "No provider credentials found." : "No providers configured.");
+    const choices = await selectLogins(detectCodex(), init && !needsLogin);
+    if (!choices) {
+      if (mode === "repl") throw new Error("Sign-in cancelled.");
+      return;
+    }
+    if (choices.length) console.log(`Selected: ${choices.join(", ")}`);
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
     const { ask } = createPromptHelper(rl);
     try {
-      if (init) initShortcuts();
-      const reason = providers.length ? "No provider credentials found." : "No providers configured.";
-      const question = needsLogin ? `${reason} Log in now? [${init ? "Y/n/c/a" : "Y/n"}] ` : "Add or change a login? [y/N/c/a] ";
-      const answer = (await ask(question)).trim().toLowerCase();
-      if (needsLogin || !/^(n|no)?$/.test(answer)) {
-        let id: string;
-        let liveModels: ReadonlySet<string> | undefined;
-        if (report && answer === "a") {
-          liveModels = await setupAgentPlan(report.modelsConfig.path, rl, ask);
-          id = "agent-plan";
-        } else if (init && answer === "c" && await linkCodex(ask)) {
-          id = "openai-codex";
-        } else {
-          const providerArg = init && answer === "c" ? "openai-codex" : undefined;
-          if (!providerArg && !/^(y|yes)?$/.test(answer)) throw new Error(missingProvider);
-          id = (await runInteractiveLogin({ rl, providerArg })).providerId;
+      let live: ReadonlySet<string> | undefined;
+      for (const choice of choices) {
+        if (choice === "Agent Plan") {
+          live = await setupAgentPlan(resolveModelsConfigPath(), rl, ask);
+          continue;
         }
-        const configured = discoverLocalProviders();
-        const provider = configured.find(p => p.id === id);
-        if (!provider) throw new Error("Login saved. Configure the provider in models.json and run freeloop models validate.");
-        if (answer !== "a") console.log(`Signed in to ${provider.id}.`);
-        const models = liveModels ? provider.models.filter(model => liveModels.has(model.id)) : provider.models;
-        if (liveModels && !models.length) {
-          throw new Error("No configured Agent Plan models are available at this gateway. Update the agent-plan models in models.json and run freeloop init again.");
-        }
-        if ((init || !currentModel) && models.length) {
-          // Enter keeps settings intact, so check the route a fresh CLI process would use.
-          let requireChoice = false;
-          if (liveModels) {
-            const { settings } = loadFreeloopSettings({ cwd: process.cwd() });
-            if (!settings.provider || settings.provider === id) {
-              const target = new ProviderRouter({ providers: configured }).resolve({
-                sessionId: "init", turn: 1, promptPreview: "", requestedModel: settings.model, requestedProviderId: settings.provider,
-              });
-              requireChoice = target.provider.id === id && !liveModels.has(target.model);
-            }
-          }
-          if (requireChoice) console.log("The current Agent Plan default is unavailable. Select a replacement.");
-          models.forEach(({ id }, i) => console.log(`  ${i + 1}. ${id}`));
-          while (true) {
-            const prompt = requireChoice ? "Default model (number or ID, required): " : "Default model (number or ID, Enter for auto): ";
-            const choice = (await ask(prompt)).trim();
-            if (!choice && !requireChoice) break;
-            const selected = models.find(({ id }, i) => id === choice || String(i + 1) === choice);
-            if (!selected) {
-              console.log(requireChoice ? "Choose an available model by number or ID." : "Select a listed model or press Enter.");
-              continue;
-            }
-            saveDefault(id, selected.id);
-            saved = true;
-            break;
-          }
-        }
+        const providerArg = choice === "Codex" ? "openai-codex" : undefined;
+        const id = providerArg && await linkCodex(ask) ? providerArg : (await runInteractiveLogin({ rl, providerArg })).providerId;
+        if (!discoverLocalProviders().some(p => p.id === id)) {
+          const hint = "Login saved. Configure the provider in models.json and run freeloop models validate.";
+          if (mode !== "login") throw new Error(hint);
+          console.log(hint);
+        } else console.log(`Signed in to ${id}.`);
       }
+      if (live) await checkAgentPlan(live, mode, cwd, ask);
       if (report && !fs.existsSync(report.modelsConfig.path)) {
         const answer = await ask(`Create starter catalog at ${report.modelsConfig.path}? [y/N] `);
         if (/^y(es)?$/i.test(answer.trim())) await modelsCommand(["init"], {});
@@ -130,5 +142,4 @@ export async function onboard(mode: "init" | "repl", currentModel?: string) {
     } finally { rl.close(); }
   }
   if (init) console.log("Next steps\n  freeloop\n  freeloop acp\n  freeloop feishu start --profile <name>");
-  return saved;
 }
