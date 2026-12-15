@@ -71,17 +71,19 @@ html[lang^="zh"] .label{letter-spacing:.2em}
 .tbtn svg{width:14px;height:14px}
 
 /* hero */
-.hero{padding:104px 0 76px}
-h1{font-weight:400;font-size:clamp(46px,8.2vw,104px);line-height:1.02;letter-spacing:-.022em;margin:0 0 44px;max-width:11.5em}
+.hero{padding:76px 0 68px}
+.hero-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,480px);gap:48px;align-items:center}
+.hero-top>div{min-width:0}
+h1{font-weight:400;font-size:clamp(44px,5.6vw,70px);line-height:1.04;letter-spacing:-.022em;margin:0 0 26px}
 h1 .dot{color:var(--accent)}
-.lede{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,480px);gap:44px;align-items:start}
-.manifesto{font-size:clamp(21px,2.3vw,26px);line-height:1.42;margin:0;padding-left:20px;border-left:2px solid var(--accent)}
-.about{margin:22px 0 0;color:var(--gray);font-size:17px;line-height:1.68}
-.about code{color:var(--ink)}
+.manifesto{font-size:clamp(19px,1.9vw,23px);line-height:1.45;margin:0;padding-left:18px;border-left:2px solid var(--accent);color:var(--ink)}
 .stet{margin:0}
 .stet svg{display:block;width:100%;height:auto}
-.lede>div{min-width:0}
-.install{margin-top:36px;display:inline-flex;align-items:stretch;border:1px solid var(--ink);max-width:100%}
+.hero-bar{margin-top:44px;padding-top:28px;border-top:1px solid var(--hair);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,480px);gap:48px;align-items:center}
+.hero-bar>div{min-width:0}
+.about{margin:0;color:var(--gray);font-size:15.5px;line-height:1.62}
+.about code{color:var(--ink)}
+.install{margin:0;display:inline-flex;align-items:stretch;border:1px solid var(--ink);max-width:100%}
 .install .cmd{display:flex;align-items:center;gap:14px;padding:15px 26px 15px 20px;font-family:var(--mono);font-size:15.5px;white-space:nowrap;overflow-x:auto}
 .install .cmd b{font-weight:400;color:var(--accent)}
 .install button{font-family:var(--sans);font-size:11px;letter-spacing:.16em;text-transform:uppercase;padding:0 22px;min-width:104px;
@@ -165,12 +167,12 @@ footer .sp{flex:1}
 footer a{color:var(--ink)}
 
 @media (max-width:1080px){
-  .lede{grid-template-columns:minmax(0,1fr);gap:32px}
+  .hero-top,.hero-bar{grid-template-columns:minmax(0,1fr);gap:28px}
   .stet{max-width:548px}
 }
 @media (max-width:860px){
   body{font-size:17px}.wrap{padding:0 20px}
-  .hero{padding:64px 0 56px}.lede{grid-template-columns:minmax(0,1fr);gap:28px}
+  .hero{padding:56px 0 48px}.hero-bar{margin-top:32px;padding-top:22px;gap:20px}
   .phead{grid-template-columns:1fr;gap:10px}.plate{padding:56px 0}
   .tri,.ev{grid-template-columns:1fr}
   .tri div+div,.ev>div+div{padding-left:0;border-left:0;border-top:1px solid var(--hair)}
@@ -207,21 +209,13 @@ footer a{color:var(--ink)}
 
 <main id="top">
 <section class="hero">
-  <h1>Less harness<span class="dot">.</span><br>Fewer tokens<span class="dot">.</span></h1>
-  <div class="lede">
+  <div class="hero-top">
     <div>
+      <h1>Less harness<span class="dot">.</span><br>Fewer tokens<span class="dot">.</span></h1>
       <p class="manifesto">
         <span class="en">We believe the best harness is no harness at all.</span>
         <span class="zh">我们相信，最好的 Harness 就是没有 Harness。</span>
       </p>
-      <p class="about">
-        <span class="en">A minimal TypeScript agent kernel for ACP clients, Feishu, and headless scripts — ~200-word prompt, one <code>bash</code> tool, and an editable <code>transcript.json</code>.</span>
-        <span class="zh">极简内核的 TypeScript Agent，支持 ACP 客户端、飞书与无头脚本——约 200 词提示词、一个 <code>bash</code> 工具、可自编辑的 <code>transcript.json</code>。</span>
-      </p>
-      <div class="install">
-        <div class="cmd"><b>$</b><span id="installCmd">npm install -g @freeloop-ai/cli</span></div>
-        <button type="button" id="copyBtn" aria-live="polite"><span class="en" id="copyEn">Copy</span><span class="zh" id="copyZh">复制</span></button>
-      </div>
     </div>
     <figure class="stet">
       <svg viewBox="0 0 548 268" fill="none" role="img" aria-label="A system prompt with everything struck out except: You are an agent with one bash tool.">
@@ -240,6 +234,18 @@ footer a{color:var(--ink)}
         <text x="208" y="234" fill="var(--accent)" font-family="var(--serif)" font-size="22">stet</text>
       </svg>
     </figure>
+  </div>
+  <div class="hero-bar">
+    <div>
+      <div class="install">
+        <div class="cmd"><b>$</b><span id="installCmd">npm install -g @freeloop-ai/cli</span></div>
+        <button type="button" id="copyBtn" aria-live="polite"><span class="en" id="copyEn">Copy</span><span class="zh" id="copyZh">复制</span></button>
+      </div>
+    </div>
+    <p class="about">
+      <span class="en">A minimal TypeScript agent kernel for ACP clients, Feishu, and headless scripts — ~200-word prompt, one <code>bash</code> tool, and an editable <code>transcript.json</code>.</span>
+      <span class="zh">极简内核的 TypeScript Agent，支持 ACP 客户端、飞书与无头脚本——约 200 词提示词、一个 <code>bash</code> 工具、可自编辑的 <code>transcript.json</code>。</span>
+    </p>
   </div>
 </section>
 
