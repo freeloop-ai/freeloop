@@ -87,8 +87,6 @@ h1 .dot{color:var(--accent)}
 .install button{font-family:var(--sans);font-size:11px;letter-spacing:.16em;text-transform:uppercase;padding:0 22px;min-width:104px;
   border-left:1px solid var(--ink);background:var(--ink);color:var(--paper);transition:background .25s,border-color .25s}
 .install button:hover,.install button.done{background:var(--accent);border-color:var(--accent)}
-.then{margin:18px 0 0;max-width:46em;line-height:1.7;font-family:var(--sans);font-size:13px;color:var(--gray)}
-.then code{color:var(--ink)}
 
 /* plates */
 .plate{padding:76px 0;border-top:1px solid var(--hair)}
@@ -217,14 +215,13 @@ footer a{color:var(--ink)}
         <span class="zh">我们相信，最好的 Harness 就是没有 Harness。</span>
       </p>
       <p class="about">
-        <span class="en">FreeLoop is a minimal TypeScript agent kernel that plugs into any ACP-compatible wrapper — Zed, JetBrains, T3, Orca, BotMux — or runs natively in Feishu and headless scripts. The model sees ~200 words, one <code>bash</code> tool, and a <code>transcript.json</code> it can edit; everything else stays on the host, outside <code>src/core/</code>.</span>
-        <span class="zh">FreeLoop 是一个极简内核的 TypeScript Agent，可接入任意支持 ACP 的客户端与工作台（Zed、JetBrains、T3、Orca、BotMux 等），也可原生跑在飞书或无头脚本里。模型只看到约 200 词提示词、一个 <code>bash</code> 工具和可自编辑的 <code>transcript.json</code>，其余能力全部留在 <code>src/core/</code> 之外的宿主侧。</span>
+        <span class="en">A minimal TypeScript agent kernel for ACP clients, Feishu, and headless scripts — ~200-word prompt, one <code>bash</code> tool, and an editable <code>transcript.json</code>.</span>
+        <span class="zh">极简内核的 TypeScript Agent，支持 ACP 客户端、飞书与无头脚本——约 200 词提示词、一个 <code>bash</code> 工具、可自编辑的 <code>transcript.json</code>。</span>
       </p>
       <div class="install">
         <div class="cmd"><b>$</b><span id="installCmd">npm install -g @freeloop-ai/cli</span></div>
         <button type="button" id="copyBtn" aria-live="polite"><span class="en" id="copyEn">Copy</span><span class="zh" id="copyZh">复制</span></button>
       </div>
-      <p class="then"><span class="en">Run <code>freeloop init</code> to sign in, then connect any ACP wrapper via <code>freeloop acp</code> — or launch a Feishu bot with <code>freeloop feishu up</code>. Node.js 22 or later.</span><span class="zh">运行 <code>freeloop init</code> 完成鉴权，随后用 <code>freeloop acp</code> 接入任意 ACP 客户端，或用 <code>freeloop feishu up</code> 启动飞书机器人。需要 Node.js 22 及以上。</span></p>
     </div>
     <figure class="stet">
       <svg viewBox="0 0 548 268" fill="none" role="img" aria-label="A system prompt with everything struck out except: You are an agent with one bash tool.">
