@@ -149,7 +149,7 @@ export async function setupAgentPlan(file: string, rl: readline.Interface, ask: 
     agent = await findAgentPlan(port);
   }
   if (!agent) throw new Error(`No Agent Plan chat models at ${url}. Check the plugin login and gateway port.`);
-  if (existing) return;
+  if (existing) return new Set(agent.models.map(model => model.id));
   if (new AuthStorage().has("agent-plan")) throw new Error("Agent Plan credentials changed during setup. Run init again.");
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   if (original === undefined) {

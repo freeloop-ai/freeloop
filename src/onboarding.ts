@@ -75,8 +75,9 @@ export async function onboard(mode: "init" | "repl", currentModel?: string) {
       const answer = (await ask(question)).trim().toLowerCase();
       if (needsLogin || !/^(n|no)?$/.test(answer)) {
         let id: string;
+        let liveModels: ReadonlySet<string> | undefined;
         if (report && answer === "a") {
-          await setupAgentPlan(report.modelsConfig.path, rl, ask);
+          liveModels = await setupAgentPlan(report.modelsConfig.path, rl, ask);
           id = "agent-plan";
         } else if (init && answer === "c" && await linkCodex(ask)) {
           id = "openai-codex";
@@ -88,12 +89,16 @@ export async function onboard(mode: "init" | "repl", currentModel?: string) {
         const provider = discoverLocalProviders().find(p => p.id === id);
         if (!provider) throw new Error("Login saved. Configure the provider in models.json and run freeloop models validate.");
         if (answer !== "a") console.log(`Signed in to ${provider.id}.`);
-        if ((init || !currentModel) && provider.models.length) {
-          provider.models.forEach(({ id }, i) => console.log(`  ${i + 1}. ${id}`));
+        const models = liveModels ? provider.models.filter(model => liveModels.has(model.id)) : provider.models;
+        if (liveModels && !models.length) {
+          throw new Error("No configured Agent Plan models are available at this gateway. Update the agent-plan models in models.json and run freeloop init again.");
+        }
+        if ((init || !currentModel) && models.length) {
+          models.forEach(({ id }, i) => console.log(`  ${i + 1}. ${id}`));
           while (true) {
             const choice = (await ask("Default model (number or ID, Enter for auto): ")).trim();
             if (!choice) break;
-            const selected = provider.models.find(({ id }, i) => id === choice || String(i + 1) === choice);
+            const selected = models.find(({ id }, i) => id === choice || String(i + 1) === choice);
             if (!selected) { console.log("Select a listed model or press Enter."); continue; }
             currentModel = id === "openai-codex" ? `${id}/${selected.id}` : selected.id;
             saveDefault(currentModel);
