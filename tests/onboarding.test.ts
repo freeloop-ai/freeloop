@@ -312,19 +312,31 @@ it("honors logout even when a running process has cached the linked provider", a
   })).rejects.toThrow("authorization changed");
 });
 
-it.each(["r", "p", "l"])("checks live Agent Plan models on repeated init via %s", async method => {
+const repeatCases = ["r", "p", "l"].flatMap(method => [false, true].map(savedOld => ({ method, savedOld })));
+it.each(repeatCases)("checks Agent Plan auto via $method with savedOld=$savedOld", async ({ method, savedOld }) => {
   for (const name of ["account-cli", "magpie"]) {
     fs.writeFileSync(path.join(home, name), "#!/bin/sh\nexit 0\n", { mode: 0o700 });
   }
   let ids = ["agent-plan/old", "agent-plan/kept"];
-  const server = http.createServer((_, res) => res.end(JSON.stringify({ data: ids.map(id => ({ id })) })));
+  const requested: string[] = [];
+  const server = http.createServer(async (req, res) => {
+    if (req.method === "POST") {
+      let body = "";
+      for await (const chunk of req) body += chunk;
+      requested.push(JSON.parse(body).model);
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }] }));
+      return;
+    }
+    res.end(JSON.stringify({ data: ids.map(id => ({ id })) }));
+  });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   try {
     const addr = server.address();
     if (!addr || typeof addr === "string") throw new Error("Missing port");
     const extra = { PATH: home, FREELOOP_AGENT_PLAN_PORT: String(addr.port) };
-    await interact(["init"], [["Log in now?", "a"], ["Agent Plan method", "r"], ["Default model (", ""]], extra);
+    await interact(["init"], [["Log in now?", "a"], ["Agent Plan method", "r"], ["Default model (", savedOld ? "1" : ""]], extra);
     const file = path.join(home, "models.json");
     const original = fs.readFileSync(file, "utf8");
     const settings = path.join(home, "settings.json");
@@ -334,11 +346,15 @@ it.each(["r", "p", "l"])("checks live Agent Plan models on repeated init via %s"
       return answers;
     };
     ids = ["agent-plan/new", "agent-plan/kept"];
-    const output = await interact(["init"], [...steps(), ["Default model (", "1"]], extra);
+    const output = await interact(["init"], [...steps(), ["Default model (", ""], ["Choose an available model", "1"]], extra);
     expect(output).toContain("1. agent-plan/kept");
     expect(output).not.toContain("agent-plan/old");
     const saved = fs.readFileSync(settings, "utf8");
     expect(JSON.parse(saved).model).toBe("agent-plan/kept");
+    await promisify(execFile)(process.execPath, [cli, "-p", "hi"], { cwd: home, env: env(), timeout: 4000 });
+    expect(requested).toEqual(["agent-plan/kept"]);
+    // A saved live model makes Enter safe even if the first catalog entry is retired.
+    await interact(["init"], [...steps(), ["Enter for auto", ""]], extra);
     ids = ["agent-plan/new"];
     const failed = await interact(["init"], steps(), extra, "No configured Agent Plan models are available");
     expect(failed).not.toContain("Default model (");
