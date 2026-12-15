@@ -3,7 +3,7 @@ import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
-import type { Interface } from "node:readline";
+import { clearLine, cursorTo, type Interface } from "node:readline";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -104,7 +104,9 @@ export function startUpdateReminder(home: string, allowNetwork: boolean, rl: Int
   rl.once("close", cancel);
   void checkForUpdates(home, controller.signal).then(message => {
     if (message && idle && !controller.signal.aborted) {
-      console.log(`\n${message}`);
+      cursorTo(process.stdout, 0);
+      clearLine(process.stdout, 0);
+      console.log(message);
       rl.prompt(true);
     }
   }).catch(() => { /* A failed background check must not disrupt the REPL. */ }).finally(() => {

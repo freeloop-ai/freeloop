@@ -548,7 +548,6 @@ async function main(): Promise<void> {
     }
   }
 
-  // Interactive REPL
   console.log(`freeloop session ${sessionId} | cwd=${cwd} | sandbox=${sandboxMode}`);
   console.log("Commands: /login [provider], /logout [provider], /providers, /model [id|auto], /mcp, /skills, /prompts, /extensions, /trust [allow|deny|status], /reload, /thinking <level>, /effort <level>, /name <title>, /label <tag>, /tree, /checkout <id>, /fork, /export [file], /xray, /exit");
   kernel.subscribe((ev) => {
@@ -564,8 +563,9 @@ async function main(): Promise<void> {
     void extensionRegistry?.dispose();
     void mcpRuntime?.close();
   });
-  const ask = () =>
-    rl.question("\nfreeloop> ", async (line) => {
+  const ask = () => {
+    process.stdout.write("\n"); // Keep the spacer outside readline redraws.
+    rl.question("freeloop> ", async (line) => {
       const input = line.trim();
       if (!input) return ask();
       if (input === "/exit" || input === "/quit") {
@@ -789,7 +789,7 @@ async function main(): Promise<void> {
       }
       ask();
     });
-
+  };
   ask();
 }
 
