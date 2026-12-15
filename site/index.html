@@ -74,7 +74,7 @@ html[lang^="zh"] .label{letter-spacing:.2em}
 .hero{padding:104px 0 76px}
 h1{font-weight:400;font-size:clamp(46px,8.2vw,104px);line-height:1.02;letter-spacing:-.022em;margin:0 0 44px;max-width:11.5em}
 h1 .dot{color:var(--accent)}
-.lede{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,500px);gap:48px;align-items:start}
+.lede{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,480px);gap:44px;align-items:start}
 .manifesto{font-size:clamp(21px,2.3vw,26px);line-height:1.42;margin:0;padding-left:20px;border-left:2px solid var(--accent)}
 .about{margin:22px 0 0;color:var(--gray);font-size:17px;line-height:1.68}
 .about code{color:var(--ink)}
@@ -166,6 +166,10 @@ footer{border-top:1px solid var(--ink);padding:26px 0 54px;margin-top:8px;font-f
 footer .sp{flex:1}
 footer a{color:var(--ink)}
 
+@media (max-width:1080px){
+  .lede{grid-template-columns:minmax(0,1fr);gap:32px}
+  .stet{max-width:548px}
+}
 @media (max-width:860px){
   body{font-size:17px}.wrap{padding:0 20px}
   .hero{padding:64px 0 56px}.lede{grid-template-columns:minmax(0,1fr);gap:28px}
