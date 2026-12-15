@@ -1,10 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" class="flp" width="1200" height="400" viewBox="0 0 1200 400" fill="none" role="img" aria-label="FreeLoop — Less harness. Fewer tokens. A galley proof of a system prompt with everything struck out except: You are an agent with one bash tool.">
-<title>FreeLoop — Less harness. Fewer tokens. A galley proof of a system prompt with everything struck out except: You are an agent with one bash tool.</title>
+<svg xmlns="http://www.w3.org/2000/svg" class="flp" width="1200" height="400" viewBox="0 0 1200 400" fill="none" role="img" aria-label="FreeLoop — Less harness. Fewer tokens. A system prompt with everything struck out except: You are an agent with one bash tool.">
+<title>FreeLoop — Less harness. Fewer tokens. A system prompt with everything struck out except: You are an agent with one bash tool.</title>
 <style>
 .flp .p{fill:#131211}
 .flp .pn{fill:#1B1917;stroke:#322E29;stroke-width:1}
 .flp .k{fill:none;stroke:#EEE8DE;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
-.flp .k1{fill:none;stroke:#EEE8DE;stroke-width:1.25;stroke-linecap:round}
 .flp .hr{fill:none;stroke:#322E29;stroke-width:1}
 .flp .a{fill:none;stroke:#D8594F;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round}
 .flp .ad{fill:#D8594F}
@@ -16,14 +15,12 @@
 .flp .fm{font-family:ui-monospace,SF Mono,SFMono-Regular,Menlo,Consolas,Liberation Mono,monospace}
 </style>
 <rect class="p" width="1200" height="400"/>
-<g transform="translate(56,30)"><path class="k" d="M21 8.2 A9.5 9.5 0 1 0 23.3 15.8"/><circle class="ad" cx="22.9" cy="9.2" r="2.2"/><text class="tk fs" x="34" y="19" font-size="20">FreeLoop</text></g>
-<text class="tk fs" x="54" y="158" font-size="58" letter-spacing="-1">Less harness<tspan class="ta">.</tspan></text>
-<text class="tk fs" x="54" y="222" font-size="58" letter-spacing="-1">Fewer tokens<tspan class="ta">.</tspan></text>
-<text class="t2 fs" x="56" y="274" font-size="21">We believe the best harness is no harness at all.</text>
-<line class="k1" x1="56" y1="322" x2="96" y2="322"/>
-<text class="tg fm" x="56" y="350" font-size="15" letter-spacing="1">FIG. 1 — PROOF, THIRD REVISION. STET.</text>
+<g transform="translate(56,36)"><path class="k" d="M21 8.2 A9.5 9.5 0 1 0 23.3 15.8"/><circle class="ad" cx="22.9" cy="9.2" r="2.2"/><text class="tk fs" x="34" y="19" font-size="20">FreeLoop</text></g>
+<text class="tk fs" x="54" y="180" font-size="58" letter-spacing="-1">Less harness<tspan class="ta">.</tspan></text>
+<text class="tk fs" x="54" y="244" font-size="58" letter-spacing="-1">Fewer tokens<tspan class="ta">.</tspan></text>
+<text class="t2 fs" x="56" y="302" font-size="21">We believe the best harness is no harness at all.</text>
 <rect class="pn" x="600" y="52" width="548" height="296"/>
-<text class="tg fm" x="632" y="88" font-size="14" letter-spacing="1.4">GALLEY PROOF · SYSTEM PROMPT · REV. 3</text>
+<text class="tg fm" x="632" y="88" font-size="14" letter-spacing="1.4">SYSTEM PROMPT</text>
 <line class="hr" x1="632" y1="104" x2="1116" y2="104"/>
 <text class="tk fs" x="632" y="152" font-size="24" textLength="226" lengthAdjust="spacingAndGlyphs">You are an agent with</text>
 <text class="tg fs" x="868" y="152" font-size="24" textLength="192" lengthAdjust="spacingAndGlyphs">a planner, a router,</text>
