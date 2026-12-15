@@ -278,15 +278,18 @@ export class HttpModelTransport implements ModelTransport {
     let terminal = false;
     if (!res.body) throw new StreamFailure("Responses stream has no body", { retryable: true, providerId: provider.id });
     for await (const ev of iterateSse(res.body, provider.id)) {
-      if (ev.data === "[DONE]") break;
-      if (!ev.data) continue;
-      let payload: Record<string, unknown>;
-      try { payload = JSON.parse(ev.data) as Record<string, unknown>; } catch { continue; }
-      if (!payload || typeof payload !== "object") continue;
+      const failureEvent = ev.event === "error" || ev.event === "response.failed";
+      if (!failureEvent && ev.data === "[DONE]") break;
+      let data: unknown;
+      try { data = JSON.parse(ev.data); } catch { data = ev.data; }
+      if (!data || typeof data !== "object") {
+        if (failureEvent) throw responsesFailure(ev.data, provider.id);
+        continue;
+      }
+      const payload = data as Record<string, unknown>;
       const type = String(payload.type ?? ev.event ?? "");
-
       const response = payload.response as Record<string, unknown> | undefined;
-      if (type === "error" || type === "response.failed" || response?.status === "failed") {
+      if (failureEvent || type === "error" || type === "response.failed" || response?.status === "failed") {
         throw responsesFailure(response?.error ?? payload.error ?? payload, provider.id);
       }
       if (type === "response.output_text.delta" && typeof payload.delta === "string") {
@@ -685,10 +688,13 @@ function publishReplacement(shown: string, final: string, emit?: (delta: string)
 
 function responsesFailure(detail: unknown, providerId: string): StreamFailure {
   const error = detail as { code?: unknown; type?: unknown; message?: unknown };
-  const code = error.code ?? error.type;
+  // A generic envelope must not hide a specific error type. Unknown codes stay terminal.
+  const code = [error.code, error.type].find(value =>
+    value != null && value !== "" && value !== "error" && value !== "response.failed",
+  );
   const transient = /^(server_error|internal_server_error|server_is_overloaded|overloaded|overloaded_error|rate_limit_exceeded|rate_limit|timeout|request_timeout|upstream_stream_read_error)$/i;
-  const retryable = typeof code === "string" && code !== "error" && code !== "response.failed"
-    ? transient.test(code)
+  const retryable = code !== undefined
+    ? typeof code === "string" && transient.test(code)
     : /rate.limit|overloaded|server.error|timeout|connection lost/i.test(String(error.message ?? detail));
   return new StreamFailure(`Responses stream error: ${JSON.stringify(detail)}`, { retryable, providerId });
 }

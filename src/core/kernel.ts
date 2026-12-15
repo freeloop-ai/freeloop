@@ -71,10 +71,8 @@ export class FreeLoopKernel {
   async run(userPrompt?: UserPromptInput, externalSignal?: AbortSignal): Promise<RunResult> {
     const ac = new AbortController();
     this.activeAbort = ac;
-    if (externalSignal) {
-      if (externalSignal.aborted) ac.abort();
-      else externalSignal.addEventListener("abort", () => ac.abort(), { once: true });
-    }
+    if (externalSignal?.aborted) ac.abort();
+    else externalSignal?.addEventListener("abort", () => ac.abort(), { once: true });
     if (!this.started) {
       this.started = true;
       this.emit({ type: "session_start", sessionId: this.sessionId, sessionDir: this.sessionDir, cwd: this.cwd });
@@ -105,7 +103,9 @@ export class FreeLoopKernel {
 
         const extraFragments = this.modules.map((m) => m.promptFragment?.(this.ctx())).filter((v): v is string => Boolean(v));
         const systemPrompt = buildSystemPrompt({ transcriptPath: this.transcript.transcriptPath, extraFragments });
-        const { response, target } = await this.callModelWithFailover(systemPrompt, tools, userText.slice(0, 200), ac.signal);
+        const result = await this.callModelWithFailover(systemPrompt, tools, userText.slice(0, 200), ac.signal);
+        if (!result || ac.signal.aborted) return { sessionId: this.sessionId, sessionDir: this.sessionDir, text: lastText, turns: this.turn, stopReason: "cancelled" };
+        const { response, target } = result;
         this.transcript.markAccepted();
         lastText = response.text;
 
@@ -144,14 +144,12 @@ export class FreeLoopKernel {
         }
       }
       return { sessionId: this.sessionId, sessionDir: this.sessionDir, text: lastText, turns: this.turn, stopReason: "max_turns" };
-    } finally {
-      this.activeAbort = undefined;
-    }
+    } finally { this.activeAbort = undefined; }
   }
 
   private async callModelWithFailover(
     systemPrompt: string, tools: ReturnType<typeof buildBashToolSpecs>, promptPreview: string, signal: AbortSignal,
-  ): Promise<{ response: ModelTurnResponse; target: RouteTarget }> {
+  ): Promise<{ response: ModelTurnResponse; target: RouteTarget } | undefined> {
     const failed = new Set<string>();
     let lastError: unknown;
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -166,6 +164,7 @@ export class FreeLoopKernel {
         });
         return { response, target };
       } catch (err) {
+        if (signal.aborted) return undefined;
         lastError = err;
         if (this.transcript.isEditPending() && this.transcript.rollbackToLastGood(err instanceof Error ? err.message : String(err))) {
           this.emit({ type: "transcript_rollback", sessionId: this.sessionId, turn: this.turn, reason: String(err) });
