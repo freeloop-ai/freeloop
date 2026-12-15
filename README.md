@@ -36,7 +36,7 @@ Interactive terminals check for updates in the background and cache successful c
 
 ### Connect a model
 
-**Built-in provider.** In `freeloop init`, choose `y`, select a provider and sign in. FreeLoop uses your existing settings or automatic routing. For OpenAI API access you can also run `freeloop login openai` or set `OPENAI_API_KEY` in your shell. ChatGPT subscribers can use `freeloop login openai-codex` instead.
+**Built-in provider.** In `freeloop init`, choose **Other providers**, select a provider and sign in. FreeLoop uses your existing settings or automatic routing. For OpenAI API access you can also run `freeloop login openai` or set `OPENAI_API_KEY` in your shell. ChatGPT subscribers can use `freeloop login openai-codex` instead.
 
 List model IDs, then test one your account can use. This OpenAI example makes a real request.
 
@@ -81,12 +81,12 @@ See [model setup and troubleshooting](https://freeloop-ai.github.io/freeloop/doc
 <details>
 <summary>Reuse Codex or sign in to Agent Plan</summary>
 
-Interactive `freeloop login`, `freeloop init` and the first run share a menu. Choose `c` for Codex, `a` for Agent Plan or `y` for the full provider list. Enter `c,a` to set up both in order. Each login is saved as it succeeds.
+Interactive `freeloop login`, `freeloop init` and the first run share a menu. Use ↑ and ↓ to move, Space to check or uncheck each option, Enter to confirm and Esc to cancel. Check both **Codex** and **Agent Plan** to set them up together. Each login is saved as it succeeds.
 
-- **`c` — OpenAI Codex.** If `$CODEX_HOME/auth.json` (default `~/.codex/auth.json`) exists, confirm read-only reuse with `y`. FreeLoop saves the path and account ID and reads the current ChatGPT access token for each request to the official Codex endpoint. Codex handles renewal. Run `freeloop logout openai-codex` to unlink, or rerun `init` after an account change. If you decline or your login is expired or keychain-only, browser and device-code login remain available. The built-in Codex catalog is static. Pass an ID supported by your account with `freeloop --provider openai-codex -m <id>`, even if the catalog omits it.
-- **`a` — Agent Plan.** Choose `r` to use a signed-in local gateway, `p` to reuse an existing local account through `magpie plugin login agent-plan`, or `l` to sign in first. For `l`, enter the executable name or path of your account CLI. FreeLoop runs it with `auth login` before the plugin login. The latter two options require Magpie with the Agent Plan plugin installed. Credentials stay with the login tools.
+- **OpenAI Codex.** If `$CODEX_HOME/auth.json` (default `~/.codex/auth.json`) exists, confirm read-only reuse with `y`. FreeLoop saves the path and account ID and reads the current ChatGPT access token for each request to the official Codex endpoint. Codex handles renewal. Run `freeloop logout openai-codex` to unlink, or rerun `init` after an account change. If you decline or your login is expired or keychain-only, browser and device-code login remain available. The built-in Codex catalog is static. Pass an ID supported by your account with `freeloop --provider openai-codex -m <id>`, even if the catalog omits it.
+- **Agent Plan.** Choose `r` to use a signed-in local gateway, `p` to reuse an existing local account through `magpie plugin login agent-plan`, or `l` to sign in first. For `l`, enter the executable name or path of your account CLI. FreeLoop runs it with `auth login` before the plugin login. The latter two options require Magpie with the Agent Plan plugin installed. Credentials stay with the login tools.
 
-Choose Agent Plan only if you trust the displayed gateway to receive prompts. Start `magpie serve` if needed and keep it running for inference. FreeLoop checks `http://127.0.0.1:42532/v1/models` anonymously after selection and adds `agent-plan/` chat models to `models.json` if the provider is absent. On subsequent runs, `init` asks for a replacement only if the selected Agent Plan route is no longer available at the gateway. If none remain, update `models.json` and rerun `freeloop init`. Set `FREELOOP_AGENT_PLAN_PORT` to change the port or `0` to disable discovery.
+Choose Agent Plan only if you trust the displayed gateway to receive prompts. Start `magpie serve` if needed and keep it running for inference. FreeLoop checks `http://127.0.0.1:42532/v1/models` anonymously after selection and adds `agent-plan/` chat models to `models.json` if the provider is absent. On subsequent runs, `init` asks for a replacement only if the selected Agent Plan route is no longer available at the gateway. When a project overrides the model or provider, you can save the replacement to the project alone or explicitly update both project and user defaults. Press Enter at the save prompt to leave both files unchanged. If no models remain, update `models.json` and rerun `freeloop init`. Set `FREELOOP_AGENT_PLAN_PORT` to change the port or `0` to disable discovery.
 
 </details>
 

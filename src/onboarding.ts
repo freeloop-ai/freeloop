@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
-import { initShortcuts, linkCodex, setupAgentPlan } from "./init-providers.js";
+import { selectLogins } from "./login-picker.js";
+import { detectCodex, linkCodex, setupAgentPlan } from "./init-providers.js";
 import { version } from "./version.js";
 import {
   AuthStorage, detectSandboxCapabilities, discoverLocalProviders, findBuiltinProvider, loadFreeloopSettings, loadModelsConfigFile, ProviderRouter,
@@ -52,20 +53,6 @@ function saveDefault(file: string, provider: string, model: string) {
 
 type Mode = "init" | "login" | "repl";
 
-async function selectLogins(ask: (question: string) => Promise<string>, mode: Mode, needsLogin: boolean) {
-  initShortcuts();
-  console.log("  y  Other providers (OAuth or API key)");
-  const optional = mode === "init" && !needsLogin;
-  const question = optional ? "Add or change a login?" : mode === "login" ? "Sign in" : "Log in now?";
-  while (true) {
-    const input = (await ask(`${question} [c/a/${optional ? "y/N" : "Y/n"}, combine with commas, e.g. c,a] `)).trim().toLowerCase();
-    if (/^no?$/.test(input) || (!input && optional)) return [];
-    const choices = (input === "yes" || !input ? "y" : input).split(/[,\s]+/);
-    if (choices.every(choice => ["c", "a", "y"].includes(choice))) return [...new Set(choices)];
-    console.log("Choose c, a, y, a combination such as c,a, or n to skip.");
-  }
-}
-
 // Only repair an existing Agent Plan route that the gateway has retired.
 async function checkAgentPlan(live: ReadonlySet<string>, mode: Mode, cwd: string, ask: (question: string) => Promise<string>) {
   const providers = discoverLocalProviders();
@@ -78,7 +65,7 @@ async function checkAgentPlan(live: ReadonlySet<string>, mode: Mode, cwd: string
   });
   if (target.provider.id !== "agent-plan" || live.has(target.model)) return;
   if (mode !== "init") {
-    console.warn("The current Agent Plan default is unavailable. Run freeloop init and choose a to update it.");
+    console.warn("The current Agent Plan default is unavailable. Run freeloop init and choose Agent Plan to update it.");
     return;
   }
   console.log("The current Agent Plan default is unavailable. Select a replacement.");
@@ -123,19 +110,23 @@ export async function onboard(mode: Mode, cwd = process.cwd()) {
   if (mode === "repl" && !needsLogin) return;
   if (!interactive && needsLogin) throw new Error(missingProvider);
   if (interactive) {
+    if (needsLogin && mode !== "login") console.log(providers.length ? "No provider credentials found." : "No providers configured.");
+    const choices = await selectLogins(detectCodex(), init && !needsLogin);
+    if (!choices) {
+      if (mode === "repl") throw new Error("Sign-in cancelled.");
+      return;
+    }
+    if (choices.length) console.log(`Selected: ${choices.join(", ")}`);
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
     const { ask } = createPromptHelper(rl);
     try {
-      if (needsLogin && mode !== "login") console.log(providers.length ? "No provider credentials found." : "No providers configured.");
-      const choices = await selectLogins(ask, mode, needsLogin);
-      if (!choices.length && needsLogin && mode !== "login") throw new Error(missingProvider);
       let live: ReadonlySet<string> | undefined;
       for (const choice of choices) {
-        if (choice === "a") {
+        if (choice === "Agent Plan") {
           live = await setupAgentPlan(resolveModelsConfigPath(), rl, ask);
           continue;
         }
-        const providerArg = choice === "c" ? "openai-codex" : undefined;
+        const providerArg = choice === "Codex" ? "openai-codex" : undefined;
         const id = providerArg && await linkCodex(ask) ? providerArg : (await runInteractiveLogin({ rl, providerArg })).providerId;
         if (!discoverLocalProviders().some(p => p.id === id)) {
           const hint = "Login saved. Configure the provider in models.json and run freeloop models validate.";
