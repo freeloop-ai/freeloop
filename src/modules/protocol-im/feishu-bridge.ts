@@ -437,6 +437,10 @@ export class FeishuSessionBridge {
     }
 
     const context = new FeishuInputContext(this.messenger, this.anchors, this.options, this.history);
+    const inbound = !msg.imageKeys?.length && (msg.messageType === "image" || msg.messageType === "post")
+      ? await context.resolveInboundImages(msg, effectiveText)
+      : { imageKeys: msg.imageKeys, text: effectiveText };
+    const { imageKeys, text } = inbound;
     const contextBlocks: string[] = [];
     // Resolve the explicit quote before thread history can mark a post delivered as text only.
     const quoted = msg.parentId ? await context.fetchQuotedContext(s, msg) : undefined;
@@ -445,14 +449,14 @@ export class FeishuSessionBridge {
       : undefined;
     if (threadContext) contextBlocks.push(`[Thread context]\n${threadContext}`);
     if (quoted) contextBlocks.push(`[Quoted message]\n${quoted.text}`);
-    if (msg.messageId && (effectiveText || msg.imageKeys?.length)) {
+    if (msg.messageId && (effectiveText || imageKeys?.length)) {
       addBounded(s.deliveredMessageIds, msg.messageId);
       if (msg.messageType === "interactive") this.history.rememberCard(msg.messageId, msg.rawText || effectiveText);
     }
 
-    const textPrompt = [...contextBlocks, effectiveText].filter(Boolean).join("\n\n");
-    const input = quoted?.images.length || msg.imageKeys?.length
-      ? await context.buildMultimodalInput(msg, textPrompt, s.imageDeliveries, quoted)
+    const textPrompt = [...contextBlocks, text].filter(Boolean).join("\n\n");
+    const input = quoted?.images.length || imageKeys?.length
+      ? await context.buildMultimodalInput({ messageId: msg.messageId, ...inbound }, textPrompt, s.imageDeliveries, quoted)
       : textPrompt;
     const hasImages = Array.isArray(input) && input.some(p => p.type === "input_image");
     if (!textPrompt && !hasImages) {
@@ -467,7 +471,7 @@ export class FeishuSessionBridge {
       }
       return { status: "ignored", reason: "empty_message" };
     }
-    const displayTitle = sanitizeDisplayTitle(effectiveText || (hasImages ? getIMMessages(this.options.locale).imageMessageTitle : textPrompt), 80, "Task");
+    const displayTitle = sanitizeDisplayTitle(text || (hasImages ? getIMMessages(this.options.locale).imageMessageTitle : textPrompt), 80, "Task");
     if (this.closing) return { status: "ignored", reason: "closing" };
     const steered = await this.enqueue(s, {
       input,
