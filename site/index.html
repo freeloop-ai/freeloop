@@ -74,12 +74,14 @@ html[lang^="zh"] .label{letter-spacing:.2em}
 .hero{padding:104px 0 76px}
 h1{font-weight:400;font-size:clamp(46px,8.2vw,104px);line-height:1.02;letter-spacing:-.022em;margin:0 0 44px;max-width:11.5em}
 h1 .dot{color:var(--accent)}
-.lede{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,4fr);gap:56px;align-items:start}
-.manifesto{font-size:clamp(21px,2.3vw,27px);line-height:1.42;margin:0;padding-left:22px;border-left:2px solid var(--accent)}
-.manifesto small{display:block;margin-top:14px}
-.about{margin:0;color:var(--gray);font-size:17px;line-height:1.68}
+.lede{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,500px);gap:48px;align-items:start}
+.manifesto{font-size:clamp(21px,2.3vw,26px);line-height:1.42;margin:0;padding-left:20px;border-left:2px solid var(--accent)}
+.about{margin:22px 0 0;color:var(--gray);font-size:17px;line-height:1.68}
 .about code{color:var(--ink)}
-.install{margin-top:52px;display:inline-flex;align-items:stretch;border:1px solid var(--ink);max-width:100%}
+.stet{margin:0}
+.stet svg{display:block;width:100%;height:auto}
+.lede>div{min-width:0}
+.install{margin-top:36px;display:inline-flex;align-items:stretch;border:1px solid var(--ink);max-width:100%}
 .install .cmd{display:flex;align-items:center;gap:14px;padding:15px 26px 15px 20px;font-family:var(--mono);font-size:15.5px;white-space:nowrap;overflow-x:auto}
 .install .cmd b{font-weight:400;color:var(--accent)}
 .install button{font-family:var(--sans);font-size:11px;letter-spacing:.16em;text-transform:uppercase;padding:0 22px;min-width:104px;
@@ -166,7 +168,7 @@ footer a{color:var(--ink)}
 
 @media (max-width:860px){
   body{font-size:17px}.wrap{padding:0 20px}
-  .hero{padding:64px 0 56px}.lede{grid-template-columns:1fr;gap:28px}
+  .hero{padding:64px 0 56px}.lede{grid-template-columns:minmax(0,1fr);gap:28px}
   .phead{grid-template-columns:1fr;gap:10px}.plate{padding:56px 0}
   .tri,.ev{grid-template-columns:1fr}
   .tri div+div,.ev>div+div{padding-left:0;border-left:0;border-top:1px solid var(--hair)}
@@ -205,21 +207,39 @@ footer a{color:var(--ink)}
 <section class="hero">
   <h1>Less harness<span class="dot">.</span><br>Fewer tokens<span class="dot">.</span></h1>
   <div class="lede">
-    <p class="manifesto">
-      <span class="en">We believe the best harness is no harness at all.</span>
-      <span class="zh">我们相信，最好的 Harness 就是没有 Harness。</span>
-      <small class="label"><span class="en">The FreeLoop manifesto</span><span class="zh">FreeLoop 宣言</span></small>
-    </p>
-    <p class="about">
-      <span class="en">FreeLoop is a minimal TypeScript agent kernel that plugs into any ACP-compatible wrapper — Zed, JetBrains, T3, Orca, BotMux — or runs natively in Feishu and headless scripts. The model sees ~200 words, one <code>bash</code> tool, and a <code>transcript.json</code> it can edit; everything else stays on the host, outside <code>src/core/</code>.</span>
-      <span class="zh">FreeLoop 是一个极简内核的 TypeScript Agent，可接入任意支持 ACP 的客户端与工作台（Zed、JetBrains、T3、Orca、BotMux 等），也可原生跑在飞书或无头脚本里。模型只看到约 200 词提示词、一个 <code>bash</code> 工具和可自编辑的 <code>transcript.json</code>，其余能力全部留在 <code>src/core/</code> 之外的宿主侧。</span>
-    </p>
+    <div>
+      <p class="manifesto">
+        <span class="en">We believe the best harness is no harness at all.</span>
+        <span class="zh">我们相信，最好的 Harness 就是没有 Harness。</span>
+      </p>
+      <p class="about">
+        <span class="en">FreeLoop is a minimal TypeScript agent kernel that plugs into any ACP-compatible wrapper — Zed, JetBrains, T3, Orca, BotMux — or runs natively in Feishu and headless scripts. The model sees ~200 words, one <code>bash</code> tool, and a <code>transcript.json</code> it can edit; everything else stays on the host, outside <code>src/core/</code>.</span>
+        <span class="zh">FreeLoop 是一个极简内核的 TypeScript Agent，可接入任意支持 ACP 的客户端与工作台（Zed、JetBrains、T3、Orca、BotMux 等），也可原生跑在飞书或无头脚本里。模型只看到约 200 词提示词、一个 <code>bash</code> 工具和可自编辑的 <code>transcript.json</code>，其余能力全部留在 <code>src/core/</code> 之外的宿主侧。</span>
+      </p>
+      <div class="install">
+        <div class="cmd"><b>$</b><span id="installCmd">npm install -g @freeloop-ai/cli</span></div>
+        <button type="button" id="copyBtn" aria-live="polite"><span class="en" id="copyEn">Copy</span><span class="zh" id="copyZh">复制</span></button>
+      </div>
+      <p class="then"><span class="en">Run <code>freeloop init</code> to sign in, then connect any ACP wrapper via <code>freeloop acp</code> — or launch a Feishu bot with <code>freeloop feishu up</code>. Node.js 22 or later.</span><span class="zh">运行 <code>freeloop init</code> 完成鉴权，随后用 <code>freeloop acp</code> 接入任意 ACP 客户端，或用 <code>freeloop feishu up</code> 启动飞书机器人。需要 Node.js 22 及以上。</span></p>
+    </div>
+    <figure class="stet">
+      <svg viewBox="0 0 548 268" fill="none" role="img" aria-label="A system prompt with everything struck out except: You are an agent with one bash tool.">
+        <rect x="0.5" y="0.5" width="547" height="267" fill="var(--panel)" stroke="var(--hair)" stroke-width="1"/>
+        <text x="32" y="38" fill="var(--gray)" font-family="var(--mono)" font-size="13" letter-spacing="1.4">SYSTEM PROMPT</text>
+        <line x1="32" y1="54" x2="516" y2="54" stroke="var(--hair)" stroke-width="1"/>
+        <text x="32" y="102" fill="var(--ink)" font-family="var(--serif)" font-size="24" textLength="226" lengthAdjust="spacingAndGlyphs">You are an agent with</text>
+        <text x="268" y="102" fill="var(--gray)" font-family="var(--serif)" font-size="24" textLength="192" lengthAdjust="spacingAndGlyphs">a planner, a router,</text>
+        <text x="32" y="146" fill="var(--gray)" font-family="var(--serif)" font-size="24" textLength="396" lengthAdjust="spacingAndGlyphs">a memory layer, forty-two tools, nine</text>
+        <text x="32" y="190" fill="var(--gray)" font-family="var(--serif)" font-size="24" textLength="388" lengthAdjust="spacingAndGlyphs">sub-agents, a 6,000-word prompt, and</text>
+        <text x="32" y="234" fill="var(--ink)" font-family="var(--serif)" font-size="24" textLength="150" lengthAdjust="spacingAndGlyphs">one bash tool.</text>
+        <path d="M264 95 q 100 -3 200 1" stroke="var(--accent)" stroke-width="2.25" stroke-linecap="round"/>
+        <path d="M28 140 q 200 -4 402 0 C 476 138 512 126 508 108 C 505 94 484 98 488 114 C 492 130 514 128 530 114" stroke="var(--accent)" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M28 183 q 196 4 396 0" stroke="var(--accent)" stroke-width="2.25" stroke-linecap="round"/>
+        <line x1="34" y1="246" x2="180" y2="246" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" stroke-dasharray="0.1 8"/>
+        <text x="208" y="234" fill="var(--accent)" font-family="var(--serif)" font-size="22">stet</text>
+      </svg>
+    </figure>
   </div>
-  <div class="install">
-    <div class="cmd"><b>$</b><span id="installCmd">npm install -g @freeloop-ai/cli</span></div>
-    <button type="button" id="copyBtn" aria-live="polite"><span class="en" id="copyEn">Copy</span><span class="zh" id="copyZh">复制</span></button>
-  </div>
-  <p class="then"><span class="en">Run <code>freeloop init</code> to sign in, then connect any ACP wrapper via <code>freeloop acp</code> — or launch a Feishu bot with <code>freeloop feishu up</code>. Node.js 22 or later.</span><span class="zh">运行 <code>freeloop init</code> 完成鉴权，随后用 <code>freeloop acp</code> 接入任意 ACP 客户端，或用 <code>freeloop feishu up</code> 启动飞书机器人。需要 Node.js 22 及以上。</span></p>
 </section>
 
 <section class="plate" id="fig-01">
