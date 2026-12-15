@@ -220,6 +220,8 @@ freeloop doctor   <span class="c"><span lang="en"># runtime, sandbox backend, pr
   <h2 id="providers"><span lang="en">Providers &amp; models</span><span lang="zh-CN">Provider 与模型</span></h2>
   <p lang="en">Choose a built-in provider if you have an account or API key. For a local server or a custom URL, skip to <a href="#custom-models">compatible endpoints</a>.</p>
   <p lang="zh-CN">已有账号或 API 密钥，先看内置服务。使用本地模型或自定义网关，直接看<a href="#custom-models">兼容接口</a>。</p>
+  <p lang="en">FreeLoop keeps saved logins in <code>auth.json</code>, custom endpoints and model IDs in <code>models.json</code>, and your startup choice in <code>settings.json</code>. The user directory defaults to <code>~/.freeloop/</code>. Set <code>FREELOOP_HOME</code> to use a different directory.</p>
+  <p lang="zh-CN">FreeLoop 用 <code>auth.json</code> 保存登录信息，用 <code>models.json</code> 定义自建服务地址和模型 ID，用 <code>settings.json</code> 指定启动时的默认选择。用户目录默认为 <code>~/.freeloop/</code>，可通过 <code>FREELOOP_HOME</code> 更改。</p>
   <h3 id="builtin-models"><span lang="en">Sign in and test a model</span><span lang="zh-CN">登录并验证模型</span></h3>
   <p lang="en">Run <code>freeloop init</code> and choose <code>y</code> to see providers. Follow the prompts to sign in and choose a default. You can also sign in directly. Choose one of these commands.</p>
   <p lang="zh-CN">运行 <code>freeloop init</code>，输入 <code>y</code> 查看服务列表，按提示登录并选择默认模型。也可以按账号类型选择下面一条命令直接登录。</p>
@@ -258,9 +260,9 @@ freeloop models list
 freeloop --provider local-openai -m qwen2.5-coder:32b -p "Reply with OK"</pre></div>
   <p lang="en">Validation checks the file locally. The last command tests the server. Adjust both IDs if you changed the example. In an open session, run <code>/reload</code> after editing the catalog.</p>
   <p lang="zh-CN"><code>validate</code> 只检查配置文件，最后一条命令才会请求服务。修改示例后，请同步替换命令里的服务名和模型 ID。已打开的会话可用 <code>/reload</code> 重新读取模型目录。</p>
+  <p lang="en">Match <code>api</code> to your server protocol. Use <code>openai-completions</code> for Chat Completions, <code>openai-responses</code> for Responses, <code>anthropic-messages</code> for Messages or <code>google-generative-ai</code> for Gemini.</p>
+  <p lang="zh-CN">按服务的接口协议选择 <code>api</code>。Chat Completions 用 <code>openai-completions</code>，Responses 用 <code>openai-responses</code>，Anthropic Messages 用 <code>anthropic-messages</code>，Gemini 用 <code>google-generative-ai</code>。</p>
   <h3 id="model-defaults"><span lang="en">Switch models or save a default</span><span lang="zh-CN">切换模型或保存默认值</span></h3>
-  <p lang="en">In <a href="https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/models.md">Pi</a>, use <code>/login</code>, then <code>/model</code> and Ctrl+S to save a default. <code>pi --list-models</code> lists models. Pi uses <code>~/.pi/agent/models.json</code> by default. FreeLoop uses its own files under <code>~/.freeloop/</code>.</p>
-  <p lang="zh-CN"><a href="https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/models.md">Pi</a> 中用 <code>/login</code> 登录，<code>/model</code> 选择模型，按 Ctrl+S 保存默认值。终端可运行 <code>pi --list-models</code> 列出模型。Pi 默认使用 <code>~/.pi/agent/models.json</code>，FreeLoop 使用独立的 <code>~/.freeloop/</code> 目录。</p>
   <p lang="en"><strong>One run.</strong> Pass <code>--provider</code> and <code>-m</code> together to disambiguate identical IDs. <strong>Current session.</strong> In FreeLoop, <code>/model</code> lists choices, <code>/model gpt-5-mini</code> switches and <code>/model auto</code> resets the model. A pinned provider stays pinned.</p>
   <p lang="zh-CN"><strong>单次运行。</strong>同时传 <code>--provider</code> 和 <code>-m</code> 区分不同服务下的同名模型。<strong>当前会话。</strong>在 FreeLoop 中输入 <code>/model</code> 查看列表，<code>/model gpt-5-mini</code> 切换模型，<code>/model auto</code> 恢复自动选择。已固定的服务仍会保留。</p>
   <p lang="en"><strong>Future sessions.</strong> Choose a model during <code>freeloop init</code> or merge these fields into <code>~/.freeloop/settings.json</code>. Project <code>.freeloop/settings.json</code> overrides user settings. CLI flags take priority for that run.</p>
@@ -547,7 +549,7 @@ node scripts/feishu-host/reload-cli.mjs --repo /path/to/freeloop --cold</pre></d
     <a href="./">← <span lang="en">Home</span><span lang="zh-CN">首页</span></a>
     <a href="https://github.com/freeloop-ai/freeloop">github.com/freeloop-ai/freeloop</a>
     <span>MIT · v0.1.0</span>
-    <span><span lang="en">With thanks to</span><span lang="zh-CN">致敬</span> <a href="https://github.com/microsoft/FreeHand">FreeHand</a>, <a href="https://github.com/earendil-works/pi">pi</a>, <a href="https://github.com/openai/codex">Codex</a></span>
+    <span><span lang="en">With thanks to</span><span lang="zh-CN">致敬</span> <a href="https://github.com/microsoft/FreeHand">FreeHand</a>, <a href="https://github.com/openai/codex">Codex</a></span>
   </div>
 </main>
 </div>
