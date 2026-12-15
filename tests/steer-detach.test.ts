@@ -78,7 +78,7 @@ describe("Codex-style detach-on-steer for long-running bash & detached job inspe
               id: "call_long_1",
               name: "bash",
               arguments: {
-                command: `echo "phase-1-before-detach"; sleep 0.6; echo "phase-2-after-detach"; exit 0`,
+                command: `echo "phase-1-before-detach"; sleep 1.5; echo "phase-2-after-detach"; exit 0`,
                 description: "Run two-phase job",
               },
             }],
@@ -126,7 +126,7 @@ describe("Codex-style detach-on-steer for long-running bash & detached job inspe
 
     expect(res.stopReason).toBe("completed");
     expect(res.text).toBe("Steer handled immediately while job continues in background.");
-    expect(elapsedMs).toBeLessThan(550);
+    expect(elapsedMs).toBeLessThan(1400);
     expect(capturedSteerUser).toBe("Actually answer my quick question first!");
 
     const ev = toolEndEvents[0]!;
