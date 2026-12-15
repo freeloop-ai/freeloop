@@ -1,6 +1,6 @@
 {
   "name": "@freeloop-ai/cli",
-  "version": "0.1.1-rc.1",
+  "version": "0.1.1",
   "description": "TypeScript rewrite of FreeHand's minimal model-facing agent harness with auto credential discovery, OS sandbox, tree sessions, daemon/ACP/RPC protocols, and IM event adapters.",
   "type": "module",
   "bin": {
