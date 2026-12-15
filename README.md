@@ -43,7 +43,7 @@ freeloop --provider openai -m gpt-5-mini -p "Reply with OK"
 
 - **One command:** `--provider openai -m gpt-5-mini` pins both IDs for that run. `--model` is the long form of `-m`.
 - **Current session:** `/model` lists choices, `/model gpt-5-mini` switches models and `/model auto` restores automatic selection. A pinned provider stays pinned.
-- **Future sessions:** choose a model during `freeloop init` or set `"provider"` and `"model"` in `~/.freeloop/settings.json`. Project `.freeloop/settings.json` overrides user settings. Command-line flags take precedence.
+- **Future sessions:** choose a model during `freeloop init` or set `"defaultProvider"` and `"defaultModel"` in `~/.freeloop/settings.json`. The older `"provider"` and `"model"` keys still work and take precedence with a warning if values conflict in the same file. Project `.freeloop/settings.json` overrides user settings. Command-line flags take precedence.
 
 <details>
 <summary>Local model or OpenAI-compatible gateway</summary>
