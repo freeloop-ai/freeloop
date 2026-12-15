@@ -7,6 +7,7 @@ Usage:
   freeloop [OPTIONS]                      Start interactive REPL session
   freeloop -p "<task>" [OPTIONS]          Run a headless task
   freeloop init                           Check the runtime, sign in and optionally create models.json
+  freeloop upgrade [--check | --yes]      Check for updates or upgrade the global npm CLI
   freeloop login [provider] [options]     Sign in via OAuth or API key (~/.freeloop/auth.json)
   freeloop logout [provider | --all]      Remove stored credential(s) from ~/.freeloop/auth.json
   freeloop models [list|path|init|validate] Manage Pi-aligned ~/.freeloop/models.json catalog
