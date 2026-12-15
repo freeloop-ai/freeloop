@@ -39,7 +39,11 @@ freeloop models list
 freeloop --provider openai -m gpt-5-mini -p "Reply with OK"
 ```
 
-**Coming from [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/models.md)?** Pi uses `/login` and `/model` (Ctrl+S saves a default). `pi --list-models` maps to `freeloop models list`, and `pi --provider openai --model gpt-5-mini` maps to `freeloop --provider openai -m gpt-5-mini`. In a FreeLoop session, `/model` lists models, `/model gpt-5-mini` switches for this session and `/model auto` restores automatic selection within any pinned provider. To persist a choice, use `freeloop init` or edit `~/.freeloop/settings.json`.
+**Choose how long the selection lasts.**
+
+- **One command:** `--provider openai -m gpt-5-mini` pins both IDs for that run. `--model` is the long form of `-m`.
+- **Current session:** `/model` lists choices, `/model gpt-5-mini` switches models and `/model auto` restores automatic selection. A pinned provider stays pinned.
+- **Future sessions:** choose a model during `freeloop init` or set `"provider"` and `"model"` in `~/.freeloop/settings.json`. Project `.freeloop/settings.json` overrides user settings. Command-line flags take precedence.
 
 <details>
 <summary>Local model or OpenAI-compatible gateway</summary>
@@ -191,6 +195,6 @@ Full CLI reference, configuration files (`auth.json`, `models.json`, `mcp.json`,
 
 ## Acknowledgments & License
 
-In the lineage of [FreeHand](https://github.com/microsoft/FreeHand), [pi](https://pi.dev), and Codex.
+In the lineage of [FreeHand](https://github.com/microsoft/FreeHand) and Codex.
 
 Released under the [MIT License](LICENSE).
