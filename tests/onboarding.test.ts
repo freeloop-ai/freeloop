@@ -2,6 +2,8 @@ import { execFile, spawn, spawnSync } from "node:child_process";
 import { promisify } from "node:util";
 import http from "node:http";
 import { once } from "node:events";
+import { discoverLocalProviders } from "../src/modules/discovery-router/index.js";
+import { HttpModelTransport } from "../src/providers/http-transport.js";
 import { findAgentPlan, hasCodexClient } from "../src/init-providers.js";
 import fs from "node:fs";
 import os from "node:os";
@@ -72,7 +74,7 @@ it("runs init through login and optional catalog creation without overwriting it
   expect(fs.existsSync(catalog)).toBe(true);
   const existing = '{"providers":{}}';
   fs.writeFileSync(catalog, existing);
-  expect(await interact(["init"], [])).not.toContain("Create starter catalog");
+  expect(await interact(["init"], [["Add or change", ""]])).not.toContain("Create starter catalog");
   expect(fs.readFileSync(catalog, "utf8")).toBe(existing);
 });
 
@@ -106,7 +108,7 @@ it("rejects unauthenticated built-ins before starting a headless session or serv
 it("accepts a custom local endpoint without a key in init and the REPL", async () => {
   const local = { baseUrl: "http://127.0.0.1:11434/v1", api: "openai-completions", models: [{ id: "local-test" }] };
   fs.writeFileSync(path.join(home, "models.json"), JSON.stringify({ providers: { local } }));
-  expect(await interact(["init"], [])).not.toContain("Log in now?");
+  expect(await interact(["init"], [["Add or change", ""]])).not.toContain("Log in now?");
   expect(await interact([], [["freeloop>", "/exit"]])).not.toContain("Log in now?");
 });
 
@@ -174,7 +176,7 @@ it("only saves confirmed Agent Plan chat models, preserving gateway IDs and exis
     declined.stdout.on("data", data => { if (data.toString().includes("Log in now?")) declined.stdin.write("n\n"); });
     expect((await once(declined, "close"))[0]).toBe(1);
     expect(fs.existsSync(path.join(home, "models.json"))).toBe(false);
-    const output = await interact(["init"], [["Log in now?", "a"], ["Default model (", "1"]], extra);
+    const output = await interact(["init"], [["Log in now?", "a"], ["Agent Plan method", "r"], ["Default model (", "1"]], extra);
     expect(output).toContain(`Agent Plan at http://127.0.0.1:${port}/v1`);
     expect(output).not.toContain("Create starter catalog");
     const file = path.join(home, "models.json");
@@ -185,11 +187,11 @@ it("only saves confirmed Agent Plan chat models, preserving gateway IDs and exis
     });
     expect(JSON.parse(fs.readFileSync(path.join(home, "settings.json"), "utf8")).model).toBe("agent-plan/test");
     expect(fs.existsSync(path.join(home, "auth.json"))).toBe(false);
-    expect(await interact(["init"], [], extra)).not.toContain("Log in now?");
+    expect(await interact(["init"], [["Add or change", ""]], extra)).not.toContain("Log in now?");
     expect(fs.readFileSync(file, "utf8")).toBe(saved);
     const turn = await promisify(execFile)(process.execPath, [cli, "-p", "echo model"], { cwd: home, env: env(), timeout: 4000 });
     expect(turn.stdout).toContain("agent-plan/test");
-    expect(requests).toEqual(["GET /v1/models anonymous", "GET /v1/models anonymous", "POST /v1/chat/completions anonymous"]);
+    expect(requests).toEqual(["GET /v1/models anonymous", "POST /v1/chat/completions anonymous"]);
   } finally {
     server.close();
   }
@@ -201,4 +203,110 @@ it("falls back on absent, malformed, oversized and incompatible catalogs", async
   }
   expect(await findAgentPlan("1234", async () => { throw new Error("offline"); })).toBeUndefined();
   expect(await findAgentPlan("1234", async () => new Response("", { status: 401 }))).toBeUndefined();
+});
+
+it("links Codex only by consent and uses the current account for GPT without persisting tokens", async () => {
+  const dir = path.join(home, ".codex");
+  fs.mkdirSync(dir);
+  const file = path.join(dir, "auth.json");
+  function writeLogin(account: string, access: string) {
+    fs.writeFileSync(file, JSON.stringify({ tokens: { account_id: account, access_token: access, refresh_token: "fixture-refresh" } }));
+  }
+  writeLogin("account", "fixture-key");
+  const before = fs.readFileSync(file, "utf8");
+  const output = await interact(["init"], [["Log in now?", "c"], ["Allow read-only reuse", "y"], ["Default model (", "gpt-5.4"], ["Create starter catalog", "n"]]);
+  expect(output).toContain("Agent Plan");
+  expect(output).not.toContain("Authentication methods");
+  expect(fs.readFileSync(file, "utf8")).toBe(before);
+  expect(JSON.parse(fs.readFileSync(path.join(home, "auth.json"), "utf8"))).toEqual({
+    "openai-codex": { type: "codex_cli", file, accountId: "account" },
+  });
+  const mock = `globalThis.fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    if (url !== 'https://chatgpt.com/backend-api/codex/responses' || init.redirect !== 'error' ||
+        init.headers.authorization !== 'Bearer updated' || init.headers['chatgpt-account-id'] !== 'account' ||
+        body.model !== 'gpt-5.4' || body.max_output_tokens || body.store !== false) throw Error('unexpected request');
+    return Response.json({output:[{type:'message', content:[{type:'output_text', text:'fixture reply'}]}]});
+  }`;
+  const turn = () => spawnSync(process.execPath, ["--import", `data:text/javascript,${encodeURIComponent(mock)}`, cli, "-p", "hi"], {
+    cwd: home, env: env(), encoding: "utf8", timeout: 4000,
+  });
+  writeLogin("account", "updated");
+  const reply = turn();
+  expect(reply.stdout, reply.stderr).toContain("fixture reply");
+  writeLogin("other", "updated");
+  expect(turn().stderr).toContain("missing or changed");
+  fs.writeFileSync(path.join(home, "models.json"), JSON.stringify({providers:{codex:{models:[{id:"gpt-5.4",baseUrl:"https://example.invalid"}]}}}));
+  expect(turn().stderr).toContain("official Codex Responses endpoint");
+});
+
+it("runs the selected Agent Plan login helpers before discovery and preserves other providers", async () => {
+  const log = path.join(home, "commands");
+  for (const name of ["account-cli", "magpie"]) {
+    fs.writeFileSync(path.join(home, name), `#!/bin/sh\necho "${name} $*" >> "$HOME/commands"\n`, {mode:0o700});
+  }
+  const file = path.join(home, "models.json");
+  const local = {baseUrl:"http://127.0.0.1:1234/v1",models:["test"]};
+  fs.writeFileSync(file, JSON.stringify({providers:{local}}));
+  const server = http.createServer((_, res) => res.end(JSON.stringify({data:[{id:"agent-plan/test"}]})));
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  try {
+    const addr = server.address();
+    if (!addr || typeof addr === "string") throw new Error("Missing port");
+    await interact(["init"], [["Add or change", "a"], ["Agent Plan method", "l"], ["Account CLI executable", "account-cli"], ["Default model (", "1"]], {
+      PATH: home, FREELOOP_AGENT_PLAN_PORT: String(addr.port),
+    });
+    expect(fs.readFileSync(log, "utf8")).toBe("account-cli auth login\nmagpie plugin login agent-plan\n");
+    expect(JSON.parse(fs.readFileSync(file,"utf8")).providers.local).toEqual(local);
+    expect(fs.existsSync(path.join(home,"auth.json"))).toBe(false);
+  } finally { server.close(); }
+});
+
+it("does not link a declined Codex login", async () => {
+  fs.mkdirSync(path.join(home, ".codex"));
+  fs.writeFileSync(path.join(home, ".codex", "auth.json"), JSON.stringify({ tokens: { account_id: "test", access_token: "fixture-key" } }));
+  const child = spawn(process.execPath, [...terminal, cli, "init"], { cwd: home, env: env(), timeout: 4000 });
+  let output = "";
+  child.stdout.on("data", data => {
+    output += data;
+    if (data.toString().includes("Log in now?")) child.stdin.write("c\n");
+    if (data.toString().includes("Allow read-only reuse")) child.stdin.write("n\n");
+    if (output.includes("Method [1]")) child.kill();
+  });
+  await once(child, "close");
+  expect(output).toContain("device code");
+  expect(output).not.toContain("fixture-key");
+  expect(fs.existsSync(path.join(home, "auth.json"))).toBe(false);
+});
+
+it("does not save a gateway after a failed plugin login", async () => {
+  fs.writeFileSync(path.join(home, "magpie"), "#!/bin/sh\nexit 7\n", { mode: 0o700 });
+  const child = spawn(process.execPath, [...terminal, cli, "init"], {
+    cwd: home, env: { ...env(), PATH: home, FREELOOP_AGENT_PLAN_PORT: "42532" }, timeout: 4000,
+  });
+  child.stdout.on("data", data => {
+    if (data.toString().includes("Log in now?")) child.stdin.write("a\n");
+    if (data.toString().includes("Agent Plan method")) child.stdin.write("p\n");
+  });
+  let error = "";
+  child.stderr.on("data", data => { error += data; });
+  expect((await once(child, "close"))[0]).toBe(1);
+  expect(error).toContain("magpie login failed (7)");
+  expect(fs.existsSync(path.join(home, "models.json"))).toBe(false);
+});
+
+it("honors logout even when a running process has cached the linked provider", async () => {
+  const authStorePath = path.join(home, "auth.json");
+  fs.writeFileSync(authStorePath, JSON.stringify({
+    "openai-codex": { type: "codex_cli", accountId: "test", file: path.join(home, ".codex", "auth.json") },
+  }));
+  const [provider] = discoverLocalProviders({ freeloopHome: home, env: {} });
+  if (!provider) throw new Error("Expected a linked provider");
+  expect(provider.defaultModel).toBe("gpt-5.4");
+  fs.unlinkSync(authStorePath);
+  const transport = new HttpModelTransport({ authStorePath, oauthTokenStorePath: null });
+  await expect(transport.complete(provider, {
+    model: "gpt-5.4", systemPrompt: "test", items: [], tools: [],
+  })).rejects.toThrow("authorization changed");
 });

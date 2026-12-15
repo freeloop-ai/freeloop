@@ -1,8 +1,12 @@
+import { spawnSync } from "node:child_process";
+import type readline from "node:readline";
+import { codexLoginPath, readCodexLogin } from "./modules/discovery-router/codex-login.js";
+import { isDeepStrictEqual } from "node:util";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { ModelSpec } from "./core/types.js";
-import { AuthStorage } from "./modules/discovery-router/index.js";
+import { AuthStorage, loadModelsConfigFile, stripJsonComments } from "./modules/discovery-router/index.js";
 
 // Check installation hints without executing PATH entries or opening account files.
 export function hasCodexClient(env = process.env, home = os.homedir()): boolean {
@@ -78,21 +82,106 @@ export async function findAgentPlan(port = process.env.FREELOOP_AGENT_PLAN_PORT 
   }
 }
 
-export async function initShortcuts(catalog: { exists: boolean; path: string }) {
-  const codex = hasCodexClient();
-  const agent = !catalog.exists && !new AuthStorage().has("agent-plan") ? await findAgentPlan() : undefined;
-  if (codex || agent) console.log("  Y  Show all providers (default)");
-  if (codex) console.log("  c  Codex CLI detected. Authorize FreeLoop separately with ChatGPT.");
-  if (agent) console.log(`  a  Agent Plan at ${agent.baseUrl} (${agent.models.length} models). Save in models.json and send prompts to this gateway.`);
-  return {
-    codex,
-    choices: `Y/n${codex ? "/c" : ""}${agent ? "/a" : ""}`,
-    saveAgentPlan: agent && (() => {
-      if (new AuthStorage().has("agent-plan")) throw new Error("Agent Plan credentials changed during setup. Run init again.");
-      fs.mkdirSync(path.dirname(catalog.path), { recursive: true, mode: 0o700 });
-      const data = JSON.stringify({ providers: { "agent-plan": agent } }, null, 2);
-      fs.writeFileSync(catalog.path, `${data}\n`, { flag: "wx", mode: 0o600 });
-      console.log(`Saved Agent Plan gateway in ${catalog.path}.`);
-    }),
+type Ask = (question: string) => Promise<string>;
+
+export function initShortcuts() {
+  const detected = hasCodexClient() || fs.existsSync(codexLoginPath() ?? "");
+  console.log(`  c  ${detected ? "Codex CLI detected. " : "Codex. "}Reuse a local ChatGPT login or sign in separately.`);
+  console.log("  a  Agent Plan. Sign in or reuse existing credentials with Magpie.");
+}
+
+export async function linkCodex(ask: Ask) {
+  const file = codexLoginPath();
+  if (!file || !fs.existsSync(file)) return false;
+  const store = new AuthStorage();
+  const replace = store.has("openai-codex") ? " Replace the saved FreeLoop Codex login." : "";
+  console.log(`FreeLoop can read ${JSON.stringify(file)} for GPT requests to chatgpt.com until you run freeloop logout openai-codex.${replace}`);
+  if (!/^y(es)?$/i.test((await ask("Allow read-only reuse of this Codex login? [y/N] ")).trim())) return false;
+  const login = readCodexLogin(file);
+  if (!login) {
+    console.log("No usable ChatGPT file login. Renew it in Codex or sign in separately below.");
+    return false;
+  }
+  await store.set("openai-codex", { type: "codex_cli", file, accountId: login.accountId });
+  return true;
+}
+
+function runLogin(rl: readline.Interface, program: string, args: string[]) {
+  rl.pause();
+  const raw = process.stdin.isRaw;
+  try {
+    if (raw) process.stdin.setRawMode(false);
+    const result = spawnSync(program, args, { stdio: "inherit", timeout: 300_000, killSignal: "SIGKILL" });
+    if (result.error || result.status !== 0) {
+      throw new Error(`${program} login failed (${result.error?.message ?? result.signal ?? result.status}). Check installation and account access.`);
+    }
+  } finally {
+    if (raw) process.stdin.setRawMode(true);
+    rl.resume();
+  }
+}
+
+export async function setupAgentPlan(file: string, rl: readline.Interface, ask: Ask) {
+  const port = process.env.FREELOOP_AGENT_PLAN_PORT ?? "42532";
+  if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) throw new Error("Set FREELOOP_AGENT_PLAN_PORT to a valid gateway port.");
+  const url = `http://127.0.0.1:${Number(port)}/v1`;
+  const original = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : undefined;
+  const catalog = loadModelsConfigFile(file);
+  const existing = catalog.config?.providers?.["agent-plan"];
+  if (catalog.exists && !catalog.config) throw new Error("Check models.json with freeloop models validate first.");
+  if (existing && existing.baseUrl !== url) throw new Error("The saved Agent Plan endpoint differs. Set FREELOOP_AGENT_PLAN_PORT to match it.");
+  if (!existing && new AuthStorage().has("agent-plan")) throw new Error("Configure the endpoint for your saved Agent Plan credential in models.json first.");
+  console.log(`Agent Plan at ${url}. Only continue if you trust this gateway to receive prompts.`);
+  console.log("  r  Reuse a running gateway login");
+  console.log("  p  Reuse a local account via magpie plugin login agent-plan");
+  console.log("  l  Sign in with your account CLI, then run magpie plugin login agent-plan");
+  const method = (await ask("Agent Plan method [r/p/l, Enter to cancel]: ")).trim().toLowerCase();
+  if (!["r", "p", "l"].includes(method)) throw new Error("Agent Plan setup cancelled.");
+  if (method === "l") {
+    const program = (await ask("Account CLI executable to run with 'auth login': ")).trim();
+    if (!program) throw new Error("Account login cancelled.");
+    runLogin(rl, program, ["auth", "login"]);
+  }
+  if (method !== "r") runLogin(rl, "magpie", ["plugin", "login", "agent-plan"]);
+  let agent = await findAgentPlan(port);
+  if (!agent) {
+    await ask("No Agent Plan models yet. Start magpie serve in another terminal, then press Enter to retry. ");
+    agent = await findAgentPlan(port);
+  }
+  if (!agent) throw new Error(`No Agent Plan chat models at ${url}. Check the plugin login and gateway port.`);
+  if (existing) return;
+  if (new AuthStorage().has("agent-plan")) throw new Error("Agent Plan credentials changed during setup. Run init again.");
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  if (original === undefined) {
+    fs.writeFileSync(file, `${JSON.stringify({ providers: { "agent-plan": agent } }, null, 2)}\n`, { flag: "wx", mode: 0o600 });
+  } else {
+    appendAgentPlan(file, original, agent);
+  }
+  console.log(`Saved Agent Plan gateway in ${file}.`);
+}
+
+// Keep comments, formatting and unknown fields. Verify the whole edit before replacing the file.
+function appendAgentPlan(file: string, original: string, agent: NonNullable<Awaited<ReturnType<typeof findAgentPlan>>>) {
+  const parse = (text: string) => {
+    try { return JSON.parse(stripJsonComments(text.trim())); }
+    catch { throw new Error("Cannot safely edit models.json. Check the catalog and retry."); }
   };
+  const root = parse(original);
+  if (root.providers?.["agent-plan"] !== undefined || fs.lstatSync(file).isSymbolicLink()) {
+    throw new Error("Cannot automatically update this Agent Plan catalog.");
+  }
+  const target = root.providers ?? root;
+  const key = root.providers ? "agent-plan" : "providers";
+  target[key] = JSON.parse(JSON.stringify(root.providers ? agent : { "agent-plan": agent }));
+  const entry = JSON.stringify(target[key], null, 2).replaceAll("\n", "\n    ");
+  const pattern = root === target ? /^\s*\{/ : /"providers"\s*:\s*\{/;
+  const text = original.replace(pattern, start =>
+    `${start}\n    "${key}": ${entry}${Object.keys(target).length > 1 ? "," : ""}`);
+  if (!isDeepStrictEqual(root, parse(text))) throw new Error("Cannot safely preserve existing models.json entries.");
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, text, { flag: "wx", mode: 0o600 });
+  try {
+    if (fs.readFileSync(file, "utf8") !== original) throw new Error("Catalog changed. Run init again.");
+    fs.renameSync(tmp, file);
+  } finally { fs.rmSync(tmp, { force: true }); }
 }

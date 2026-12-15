@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import readline from "node:readline";
-import { initShortcuts } from "./init-providers.js";
+import { initShortcuts, linkCodex, setupAgentPlan } from "./init-providers.js";
 import { version } from "./version.js";
 import {
   AuthStorage, detectSandboxCapabilities, discoverLocalProviders, findBuiltinProvider, loadModelsConfigFile,
@@ -37,7 +37,7 @@ export function requireProvider() {
 
 function saveDefault(model: string) {
   const file = resolveUserSettingsPath();
-  let current = {};
+  let current: Record<string, unknown> = {};
   if (fs.existsSync(file)) {
     try {
       current = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -46,6 +46,7 @@ function saveDefault(model: string) {
       throw new Error(`Cannot update invalid settings at ${file}. Your login is saved.`);
     }
   }
+  if (model.startsWith("openai-codex/") || model.startsWith("agent-plan/")) delete current.provider;
   saveFreeloopSettings({ ...current, model }, file);
   console.log(`Saved default model ${model} in ${file}`);
 }
@@ -68,30 +69,33 @@ export async function onboard(mode: "init" | "repl", currentModel?: string) {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
     const { ask } = createPromptHelper(rl);
     try {
-      if (needsLogin) {
-        const reason = providers.length ? "No provider credentials found." : "No providers configured.";
-        const shortcuts = report ? await initShortcuts(report.modelsConfig) : undefined;
-        const answer = (await ask(`${reason} Log in now? [${shortcuts?.choices ?? "Y/n"}] `)).trim().toLowerCase();
+      if (init) initShortcuts();
+      const reason = providers.length ? "No provider credentials found." : "No providers configured.";
+      const question = needsLogin ? `${reason} Log in now? [${init ? "Y/n/c/a" : "Y/n"}] ` : "Add or change a login? [y/N/c/a] ";
+      const answer = (await ask(question)).trim().toLowerCase();
+      if (needsLogin || !/^(n|no)?$/.test(answer)) {
         let id: string;
-        if (answer === "a" && shortcuts?.saveAgentPlan) {
-          shortcuts.saveAgentPlan();
+        if (report && answer === "a") {
+          await setupAgentPlan(report.modelsConfig.path, rl, ask);
           id = "agent-plan";
+        } else if (init && answer === "c" && await linkCodex(ask)) {
+          id = "openai-codex";
         } else {
-          const providerArg = shortcuts?.codex && answer === "c" ? "openai-codex" : undefined;
+          const providerArg = init && answer === "c" ? "openai-codex" : undefined;
           if (!providerArg && !/^(y|yes)?$/.test(answer)) throw new Error(missingProvider);
           id = (await runInteractiveLogin({ rl, providerArg })).providerId;
         }
         const provider = discoverLocalProviders().find(p => p.id === id);
         if (!provider) throw new Error("Login saved. Configure the provider in models.json and run freeloop models validate.");
         if (answer !== "a") console.log(`Signed in to ${provider.id}.`);
-        if (!currentModel && provider.models.length) {
+        if ((init || !currentModel) && provider.models.length) {
           provider.models.forEach(({ id }, i) => console.log(`  ${i + 1}. ${id}`));
           while (true) {
             const choice = (await ask("Default model (number or ID, Enter for auto): ")).trim();
             if (!choice) break;
             const selected = provider.models.find(({ id }, i) => id === choice || String(i + 1) === choice);
             if (!selected) { console.log("Select a listed model or press Enter."); continue; }
-            currentModel = selected.id;
+            currentModel = id === "openai-codex" ? `${id}/${selected.id}` : selected.id;
             saveDefault(currentModel);
             break;
           }

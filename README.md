@@ -22,6 +22,18 @@ freeloop init
 `freeloop init` checks your runtime, OS sandbox, and providers, guides OAuth or API-key login (`~/.freeloop/auth.json`), and can initialize `~/.freeloop/models.json`.
 
 <details>
+<summary>Reuse Codex or sign in to Agent Plan</summary>
+
+Interactive `freeloop init` offers `c` and `a` even when another provider is ready. Choose `y` for the full login list.
+
+- **`c` — OpenAI Codex.** If `$CODEX_HOME/auth.json` (default `~/.codex/auth.json`) exists, confirm read-only reuse with `y`. FreeLoop saves the path and account ID and reads the current ChatGPT access token for each request to the official Codex endpoint. Codex handles renewal. Run `freeloop logout openai-codex` to unlink, or rerun `init` after an account change. If you decline or your login is expired or keychain-only, browser and device-code login remain available. Select GPT-5.4 or use `freeloop --provider openai-codex -m gpt-5.4`.
+- **`a` — Agent Plan.** Choose `r` to use a signed-in local gateway, `p` to reuse an existing local account through `magpie plugin login agent-plan`, or `l` to sign in first. For `l`, enter the executable name or path of your account CLI. FreeLoop runs it with `auth login` before the plugin login. The latter two options require Magpie with the Agent Plan plugin installed. Credentials stay with the login tools.
+
+Choose Agent Plan only if you trust the displayed gateway to receive prompts. Start `magpie serve` if needed and keep it running for inference. FreeLoop checks `http://127.0.0.1:42532/v1/models` anonymously after selection and adds `agent-plan/` chat models to `models.json` if the provider is absent. Set `FREELOOP_AGENT_PLAN_PORT` to change the port or `0` to disable discovery.
+
+</details>
+
+<details>
 <summary>Install from GitHub Release tarball or build from source</summary>
 
 **From a GitHub Release:**

@@ -13,7 +13,7 @@ export interface ProviderConfig {
   id: string; name: string; source: "freeloop" | "env" | "custom";
   api: ProviderApi; baseUrl: string; apiKey?: string; apiKeyConfig?: string; authHeader?: boolean; authProviderId?: string; authEnv?: Record<string, string>;
   authMode: "api_key" | "oauth" | "none";
-  oauth?: { refreshToken?: string; tokenUrl?: string; clientId?: string; expiresAtMs?: number; tokenEncoding?: "form" | "json"; enterpriseDomain?: string; accountId?: string };
+  oauth?: { refreshToken?: string; tokenUrl?: string; clientId?: string; expiresAtMs?: number; tokenEncoding?: "form" | "json"; enterpriseDomain?: string; accountId?: string; codexLoginFile?: string };
   models: ModelSpec[]; defaultModel?: string; headers?: Record<string, string>; headerConfigs?: Record<string, string>; priority: number;
 }
 

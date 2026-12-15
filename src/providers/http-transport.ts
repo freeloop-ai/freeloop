@@ -1,3 +1,4 @@
+import { CODEX_URL, readCodexLogin } from "../modules/discovery-router/codex-login.js";
 import type {
   BashToolCall,
   ModelTransport,
@@ -24,7 +25,7 @@ import {
 
 import { completeGemini } from "./gemini.js";
 import { ProviderOAuthManager, resolveDefaultOAuthTokenStorePath } from "./oauth-refresh.js";
-import { resolveAuthStorePath } from "../modules/discovery-router/auth-storage.js";
+import { readAuthStoreFile, resolveAuthStorePath } from "../modules/discovery-router/auth-storage.js";
 import { resolveConfigValue } from "../modules/discovery-router/resolve-config-value.js";
 
 export { ProviderRequestError, ProviderOAuthManager, resolveDefaultOAuthTokenStorePath };
@@ -45,6 +46,7 @@ export interface HttpModelTransportOptions {
 export class HttpModelTransport implements ModelTransport {
   private readonly maxRetries: number;
   private readonly retryBaseDelayMs: number;
+  private readonly authStorePath?: string;
   private readonly oauthManager: ProviderOAuthManager;
 
   constructor(options: HttpModelTransportOptions = {}) {
@@ -58,6 +60,7 @@ export class HttpModelTransport implements ModelTransport {
       options.authStorePath === null
         ? undefined
         : options.authStorePath ?? resolveAuthStorePath();
+    this.authStorePath = authStorePath;
     this.oauthManager = options.oauthManager ?? new ProviderOAuthManager({ tokenStorePath, authStorePath });
   }
 
@@ -119,6 +122,21 @@ export class HttpModelTransport implements ModelTransport {
     provider: ProviderConfig,
     request: ModelTurnRequest,
   ): Promise<ModelTurnResponse> {
+    if (provider.oauth?.codexLoginFile) {
+      const target = this.materializeRequestConfig(provider, request);
+      if (provider.id !== "openai-codex" || target.provider.api !== "openai-responses" || target.provider.baseUrl !== CODEX_URL) {
+        throw new Error("A linked Codex login requires the official Codex Responses endpoint.");
+      }
+      const binding = this.authStorePath && readAuthStoreFile(this.authStorePath)[provider.authProviderId ?? provider.id];
+      if (!binding || binding.type !== "codex_cli" || binding.file !== provider.oauth.codexLoginFile || binding.accountId !== provider.oauth.accountId) {
+        throw new Error("Codex authorization changed. Reload providers or run freeloop init again.");
+      }
+      const login = readCodexLogin(binding.file);
+      if (!login || login.accountId !== provider.oauth.accountId) {
+        throw new Error("Codex login expired, missing or changed. Sign in with Codex and run freeloop init again.");
+      }
+      return this.dispatchComplete({ ...target.provider, apiKey: login.access, headers: undefined }, target.request);
+    }
     const oauthResolved = await this.oauthManager.resolveProvider(provider, request.signal);
     const materialized = this.materializeRequestConfig(oauthResolved, request);
     try {
@@ -210,17 +228,21 @@ export class HttpModelTransport implements ModelTransport {
       store: false,
       include: ["reasoning.encrypted_content"],
     };
-    if (request.maxOutputTokens) body.max_output_tokens = request.maxOutputTokens;
+    const codex = provider.id === "openai-codex" && provider.baseUrl === CODEX_URL;
+    if (!codex && request.maxOutputTokens) body.max_output_tokens = request.maxOutputTokens;
     if (request.reasoningEffort && request.reasoningEffort !== "off") body.reasoning = { effort: request.reasoningEffort };
     if (request.promptCacheKey) body.prompt_cache_key = request.promptCacheKey;
 
     const headers = buildRequestHeaders(
       { "content-type": "application/json", "user-agent": userAgent },
       provider.headers,
-      provider.apiKey ? { authorization: `Bearer ${provider.apiKey}` } : undefined,
+      {
+        ...(codex && provider.oauth?.accountId ? { "chatgpt-account-id": provider.oauth.accountId } : {}),
+        ...(provider.apiKey ? { authorization: `Bearer ${provider.apiKey}` } : {}),
+      },
     );
 
-    const res = await fetchChecked(url, { method: "POST", headers, body: JSON.stringify(body), signal: request.signal }, provider.id, this.maxRetries, this.retryBaseDelayMs);
+    const res = await fetchChecked(url, { method: "POST", ...(codex ? { redirect: "error" } : {}), headers, body: JSON.stringify(body), signal: request.signal }, provider.id, this.maxRetries, this.retryBaseDelayMs);
     if (!(res.headers.get("content-type") ?? "").includes("text/event-stream")) {
       return parseOpenAIResponsesObject((await res.json()) as Record<string, unknown>, provider.id, request.model);
     }
