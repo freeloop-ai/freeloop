@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { feishuCommand } from "./feishu-cli.js";
+import { upgradeCommand, startUpdateReminder } from "./cli-upgrade.js";
 import { version } from "./version.js";
 import { parseArgs, parsePositiveInt, parseReasoningEffort } from "./cli-args.js";
 import { printHelp, printSubcommandHelp } from "./cli-help.js";
@@ -66,6 +67,7 @@ const DEFAULT_SESSIONS_ROOT = path.join(DEFAULT_HOME, "sessions");
 
 async function main(): Promise<void> {
   if (process.argv[2] === "feishu") return feishuCommand(process.argv.slice(3));
+  if (process.argv[2] === "upgrade") return upgradeCommand(process.argv.slice(3));
   const parsed = parseArgs(process.argv.slice(2));
   if (parsed.flags.version) {
     console.log(version);
@@ -557,6 +559,7 @@ async function main(): Promise<void> {
   });
 
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  startUpdateReminder(DEFAULT_HOME, allowNetwork, rl);
   rl.once("close", () => {
     void extensionRegistry?.dispose();
     void mcpRuntime?.close();

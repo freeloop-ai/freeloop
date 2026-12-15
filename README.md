@@ -28,6 +28,12 @@ freeloop init
 
 `freeloop init` checks your runtime, OS sandbox, and providers, guides OAuth or API-key login (`~/.freeloop/auth.json`), and can initialize `~/.freeloop/models.json`.
 
+### Upgrade
+
+Run `freeloop upgrade --check` to compare your version with the npm `latest` tag. Run `freeloop upgrade` to confirm and install a newer stable version, or `freeloop upgrade --yes` for unattended installation. The command only updates the active global npm installation. For a source checkout, update via Git and rebuild. Restart running sessions after upgrading.
+
+Interactive terminals check for updates in the background and cache successful checks for 24 hours under `~/.freeloop` (or `FREELOOP_HOME`). Set `FREELOOP_NO_UPDATE_CHECK=1` to disable reminders. Headless runs, CI and sessions with networking disabled skip the automatic check.
+
 ### Connect a model
 
 **Built-in provider.** In `freeloop init`, choose `y`, select a provider, sign in and choose a default model. For OpenAI API access you can also run `freeloop login openai` or set `OPENAI_API_KEY` in your shell. ChatGPT subscribers can use `freeloop login openai-codex` instead.
