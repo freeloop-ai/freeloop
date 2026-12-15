@@ -1,0 +1,49 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Check release tag
+        shell: bash
+        run: |
+          n='(0|[1-9][0-9]*)'
+          [[ "$GITHUB_REF_NAME" =~ ^v${n}\.${n}\.${n}$ ]]
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+          git merge-base --is-ancestor HEAD origin/main
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: pnpm run build
+      - run: pnpm test
+      - name: Pack and smoke-test the tarball
+        run: |
+          npm pack --pack-destination "$RUNNER_TEMP"
+          cd "$(mktemp -d)"
+          npm init -y >/dev/null
+          npm install --offline --no-audit --no-fund "$RUNNER_TEMP/freeloop-${GITHUB_REF_NAME#v}.tgz"
+          test "$(./node_modules/.bin/freeloop --version)" = "${GITHUB_REF_NAME#v}"
+          node --input-type=module -e 'import { FreeLoopKernel } from "freeloop"; import assert from "node:assert/strict"; assert.equal(typeof FreeLoopKernel, "function")'
+          test -s node_modules/freeloop/dist/index.d.ts
+          test -s node_modules/freeloop/LICENSE
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/freeloop-${GITHUB_REF_NAME#v}.tgz" --verify-tag --generate-notes

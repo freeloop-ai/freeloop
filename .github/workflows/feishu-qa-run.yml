@@ -1,0 +1,134 @@
+name: Run authorized Feishu QA
+
+on:
+  workflow_call:
+    inputs:
+      sha:
+        required: true
+        type: string
+      trusted:
+        required: true
+        type: string
+      pr:
+        required: true
+        type: string
+      execute:
+        required: true
+        type: boolean
+
+permissions: {}
+
+jobs:
+  build:
+    # In a reusable workflow github.workflow_ref identifies the caller. Check its
+    # path independently of the ref suffix; github.ref identifies the event branch.
+    if: >-
+      vars.FEISHU_QA_ENABLED == 'true' && github.run_attempt == 1 && inputs.execute && inputs.trusted == github.sha &&
+      (github.event_name == 'pull_request_target' || github.event_name == 'issue_comment' || github.event_name == 'schedule') &&
+      (github.event_name == 'schedule' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) &&
+      startsWith(github.workflow_ref, format('{0}/.github/workflows/feishu-qa.yml@', github.repository))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile && pnpm run build
+      # The compiled CLI has zero runtime dependencies.
+      - run: test -f dist/cli.js && test -f package.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: feishu-candidate-${{ inputs.sha }}
+          path: |
+            dist/
+            package.json
+          retention-days: 1
+          if-no-files-found: error
+
+  smoke:
+    needs: build
+    # Register one dedicated runner in this repository with the freeloop-qa label.
+    runs-on: [self-hosted, freeloop-qa]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      outcome: ${{ steps.driver.outputs.outcome }}
+      evidence: ${{ steps.driver.outputs.evidence }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.trusted }}
+          path: trusted
+          persist-credentials: false
+      - name: Create private per-run directory
+        id: scratch
+        shell: bash
+        run: echo "dir=$(mktemp -d "$RUNNER_TEMP/feishu-qa.XXXXXXXX")" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: feishu-candidate-${{ inputs.sha }}
+          path: ${{ steps.scratch.outputs.dir }}/candidate
+      - name: Run trusted smoke driver
+        id: driver
+        working-directory: trusted
+        shell: bash
+        env:
+          QA_CANDIDATE_DIR: ${{ steps.scratch.outputs.dir }}/candidate
+          QA_REPORT_PATH: ${{ steps.scratch.outputs.dir }}/report.md
+        run: |
+          chmod +x "$QA_CANDIDATE_DIR/dist/cli.js"
+          code=0
+          node scripts/feishu-smoke/driver.mjs >/dev/null 2>&1 || code=$?
+          case "$code" in
+            0) outcome=PASS ;;
+            1) outcome=FAIL ;;
+            *) outcome=INFRA_ERROR ;;
+          esac
+          if [[ -s "$QA_REPORT_PATH" ]]; then
+            node scripts/ci/feishu-qa.cjs "$outcome" || outcome=INFRA_ERROR
+          else
+            outcome=INFRA_ERROR
+          fi
+          echo "outcome=$outcome" >> "$GITHUB_OUTPUT"
+      - if: always() && steps.scratch.outputs.dir != ''
+        env:
+          QA_SCRATCH: ${{ steps.scratch.outputs.dir }}
+        run: rm -rf -- "$QA_SCRATCH"
+
+  report:
+    needs: [build, smoke]
+    if: always() && !cancelled() && needs.build.result != 'skipped'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      statuses: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.trusted }}
+          persist-credentials: false
+      - uses: actions/github-script@v7
+        env:
+          SHA: ${{ inputs.sha }}
+          PR: ${{ inputs.pr }}
+          EVIDENCE: ${{ needs.smoke.outputs.evidence }}
+          BUILD: ${{ needs.build.result }}
+          RESULT: ${{ needs.smoke.result == 'success' && needs.smoke.outputs.outcome || 'INFRA_ERROR' }}
+        with:
+          script: |
+            const { publish } = require('./scripts/ci/feishu-qa.cjs');
+            const { SHA: sha, PR: pr, RESULT: outcome } = process.env;
+            await publish({ github, context, core }, { sha, pr, outcome, evidence: process.env.EVIDENCE, build: process.env.BUILD });
+            if (outcome !== 'PASS') core.setFailed(outcome);

@@ -1,0 +1,175 @@
+import os from "node:os";
+import type { ReasoningEffort } from "../../core/types.js";
+import fs from "node:fs";
+import path from "node:path";
+import type { DefaultProjectTrust } from "../extensions/trust.js";
+import type { SandboxMode } from "../sandbox-guard/sandbox.js";
+import { resolveFreeloopHome, type UserInstructionsOptions } from "./index.js";
+
+export interface FreeloopSettings {
+  model?: string;
+  provider?: string;
+  reasoningEffort?: ReasoningEffort;
+  sandbox?: SandboxMode;
+  allowNetwork?: boolean;
+  maxTurns?: number;
+  contextWindow?: number;
+  promptCacheKey?: string;
+  sessionsDir?: string;
+  loadUserInstructions?: boolean;
+  loadProjectInstructions?: boolean;
+  mcpConfig?: string;
+  mcpOAuthTokens?: string;
+  /** User-global default trust policy for repository-local extensions ("ask" | "always" | "never"). Ignored in project settings. */
+  defaultProjectTrust?: DefaultProjectTrust;
+  /** Extra extension file/directory paths to load. Project-declared entries are gated by project trust. */
+  extensions?: string[];
+}
+
+export interface LoadSettingsOptions extends Pick<UserInstructionsOptions, "freeloopHome" | "homeDir" | "env"> {
+  cwd?: string;
+}
+
+export interface LoadedFreeloopSettings {
+  settings: FreeloopSettings;
+  userPath: string;
+  projectPath?: string;
+  loadedPaths: string[];
+  /** Resolved extension paths declared in user-global `~/.freeloop/settings.json`. */
+  userExtensions: string[];
+  /** Resolved extension paths declared in project `<cwd>/.freeloop/settings.json` (trust-gated). */
+  projectExtensions: string[];
+}
+
+export function resolveUserSettingsPath(
+  options: Pick<UserInstructionsOptions, "freeloopHome" | "homeDir" | "env"> = {},
+): string {
+  return path.join(resolveFreeloopHome(options), "settings.json");
+}
+
+export function resolveProjectSettingsPath(cwd: string): string {
+  return path.join(path.resolve(cwd), ".freeloop", "settings.json");
+}
+
+function resolveExtensionSettingPath(raw: string, baseDir: string, homeDir: string): string {
+  const trimmed = raw.trim();
+  if (trimmed === "~") return homeDir;
+  if (trimmed.startsWith("~/")) return path.join(homeDir, trimmed.slice(2));
+  return path.isAbsolute(trimmed) ? path.resolve(trimmed) : path.resolve(baseDir, trimmed);
+}
+
+function readSettingsFile(
+  filePath: string,
+  scope: "user" | "project",
+  baseDir: string,
+  homeDir: string,
+): FreeloopSettings | undefined {
+  let raw: string;
+  try {
+    if (!fs.statSync(filePath).isFile()) return undefined;
+    raw = fs.readFileSync(filePath, "utf-8");
+  } catch {
+    return undefined;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return undefined;
+  const obj = parsed as Record<string, unknown>;
+  const out: FreeloopSettings = {};
+
+  if (typeof obj.model === "string" && obj.model.trim()) out.model = obj.model.trim();
+  if (typeof obj.provider === "string" && obj.provider.trim()) out.provider = obj.provider.trim();
+  if (obj.reasoningEffort === "off" || obj.reasoningEffort === "minimal" || obj.reasoningEffort === "low" || obj.reasoningEffort === "medium" || obj.reasoningEffort === "high" || obj.reasoningEffort === "xhigh") {
+    out.reasoningEffort = obj.reasoningEffort;
+  }
+  if (obj.sandbox === "off" || obj.sandbox === "workspace-write" || obj.sandbox === "read-only") {
+    out.sandbox = obj.sandbox;
+  }
+  if (typeof obj.allowNetwork === "boolean") out.allowNetwork = obj.allowNetwork;
+  if (typeof obj.maxTurns === "number" && Number.isInteger(obj.maxTurns) && obj.maxTurns > 0) {
+    out.maxTurns = obj.maxTurns;
+  }
+  if (typeof obj.contextWindow === "number" && Number.isInteger(obj.contextWindow) && obj.contextWindow > 0) {
+    out.contextWindow = obj.contextWindow;
+  }
+  if (typeof obj.promptCacheKey === "string" && obj.promptCacheKey.trim()) {
+    out.promptCacheKey = obj.promptCacheKey.trim();
+  }
+  if (typeof obj.sessionsDir === "string" && obj.sessionsDir.trim()) {
+    out.sessionsDir = obj.sessionsDir.trim();
+  }
+  if (typeof obj.loadUserInstructions === "boolean") out.loadUserInstructions = obj.loadUserInstructions;
+  if (typeof obj.loadProjectInstructions === "boolean") out.loadProjectInstructions = obj.loadProjectInstructions;
+  if (typeof obj.mcpConfig === "string" && obj.mcpConfig.trim()) out.mcpConfig = obj.mcpConfig.trim();
+  if (typeof obj.mcpOAuthTokens === "string" && obj.mcpOAuthTokens.trim()) {
+    out.mcpOAuthTokens = obj.mcpOAuthTokens.trim();
+  }
+  // Security boundary: defaultProjectTrust is strictly user-global (never honor it from untrusted repo settings).
+  if (
+    scope === "user" &&
+    (obj.defaultProjectTrust === "ask" || obj.defaultProjectTrust === "always" || obj.defaultProjectTrust === "never")
+  ) {
+    out.defaultProjectTrust = obj.defaultProjectTrust;
+  }
+  if (Array.isArray(obj.extensions)) {
+    const extPaths = obj.extensions
+      .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+      .map((item) => resolveExtensionSettingPath(item, baseDir, homeDir));
+    if (extPaths.length > 0) out.extensions = extPaths;
+  }
+  return out;
+}
+
+/**
+ * Load merged user (`~/.freeloop/settings.json`) and project (`<cwd>/.freeloop/settings.json`) settings.
+ * Precedence: project settings override user settings; callers apply CLI flags on top.
+ * `defaultProjectTrust` is strictly user-global, and `projectExtensions` is returned separately so
+ * callers can gate project-declared extensions behind project trust.
+ */
+export function loadFreeloopSettings(options: LoadSettingsOptions = {}): LoadedFreeloopSettings {
+  const homeDir = options.homeDir ?? os.homedir();
+  const userPath = resolveUserSettingsPath(options);
+  const projectPath = options.cwd ? resolveProjectSettingsPath(options.cwd) : undefined;
+  const loadedPaths: string[] = [];
+
+  const user = readSettingsFile(userPath, "user", path.dirname(userPath), homeDir);
+  if (user) loadedPaths.push(userPath);
+
+  const sameFile = projectPath && path.resolve(projectPath) === path.resolve(userPath);
+  const project =
+    projectPath && !sameFile && options.cwd
+      ? readSettingsFile(projectPath, "project", path.resolve(options.cwd), homeDir)
+      : undefined;
+  if (project && projectPath) loadedPaths.push(projectPath);
+
+  const userExtensions = user?.extensions ?? [];
+  const projectExtensions = project?.extensions ?? [];
+  const merged: FreeloopSettings = { ...(user ?? {}), ...(project ?? {}) };
+  if (user?.defaultProjectTrust !== undefined) {
+    merged.defaultProjectTrust = user.defaultProjectTrust;
+  }
+  if (userExtensions.length > 0 || projectExtensions.length > 0) {
+    merged.extensions = [...userExtensions, ...projectExtensions];
+  }
+
+  return {
+    settings: merged,
+    userPath,
+    projectPath,
+    loadedPaths,
+    userExtensions,
+    projectExtensions,
+  };
+}
+
+export function saveFreeloopSettings(settings: FreeloopSettings, filePath: string): void {
+  const resolved = path.resolve(filePath);
+  fs.mkdirSync(path.dirname(resolved), { recursive: true });
+  const tmp = `${resolved}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(settings, null, 2) + "\n", "utf-8");
+  fs.renameSync(tmp, resolved);
+}
