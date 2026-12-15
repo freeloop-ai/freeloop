@@ -1,10 +1,17 @@
-# freeloop
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/readme-banner-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./assets/readme-banner-light.svg">
+    <img alt="FreeLoop — Less harness. Fewer tokens." src="./assets/readme-banner-light.svg" width="100%">
+  </picture>
+</p>
 
-> We believe the best harness is no harness at all.
-
-**Less harness. Fewer tokens.**
-
-[Website](https://freeloop-ai.github.io/freeloop/) · [Docs](https://freeloop-ai.github.io/freeloop/docs.html) · [Releases](https://github.com/freeloop-ai/freeloop/releases) · [npm (`@freeloop-ai/cli`)](https://www.npmjs.com/package/@freeloop-ai/cli)
+<p align="center">
+  <a href="https://freeloop-ai.github.io/freeloop/">Website</a> ·
+  <a href="https://freeloop-ai.github.io/freeloop/docs.html">Docs</a> ·
+  <a href="https://github.com/freeloop-ai/freeloop/releases">Releases</a> ·
+  <a href="https://www.npmjs.com/package/@freeloop-ai/cli">npm (<code>@freeloop-ai/cli</code>)</a>
+</p>
 
 FreeLoop is a minimal TypeScript agent kernel that plugs into any ACP-compatible wrapper — Zed, JetBrains, T3, Orca, BotMux — or runs natively in Feishu and headless scripts. The model sees a ~200-word prompt, a single `bash` tool, and a `$FREELOOP_SESSION/transcript.json` it can edit; everything else stays on the host across 15 decoupled modules outside `src/core/`.
 
