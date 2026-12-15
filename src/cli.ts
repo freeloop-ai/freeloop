@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { feishuCommand } from "./feishu-cli.js";
+import { upgradeCommand, startUpdateReminder } from "./cli-upgrade.js";
 import { version } from "./version.js";
 import { parseArgs, parsePositiveInt, parseReasoningEffort } from "./cli-args.js";
 import { printHelp, printSubcommandHelp } from "./cli-help.js";
@@ -66,6 +67,7 @@ const DEFAULT_SESSIONS_ROOT = path.join(DEFAULT_HOME, "sessions");
 
 async function main(): Promise<void> {
   if (process.argv[2] === "feishu") return feishuCommand(process.argv.slice(3));
+  if (process.argv[2] === "upgrade") return upgradeCommand(process.argv.slice(3));
   const parsed = parseArgs(process.argv.slice(2));
   if (parsed.flags.version) {
     console.log(version);
@@ -546,7 +548,6 @@ async function main(): Promise<void> {
     }
   }
 
-  // Interactive REPL
   console.log(`freeloop session ${sessionId} | cwd=${cwd} | sandbox=${sandboxMode}`);
   console.log("Commands: /login [provider], /logout [provider], /providers, /model [id|auto], /mcp, /skills, /prompts, /extensions, /trust [allow|deny|status], /reload, /thinking <level>, /effort <level>, /name <title>, /label <tag>, /tree, /checkout <id>, /fork, /export [file], /xray, /exit");
   kernel.subscribe((ev) => {
@@ -557,12 +558,14 @@ async function main(): Promise<void> {
   });
 
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  startUpdateReminder(DEFAULT_HOME, allowNetwork, rl);
   rl.once("close", () => {
     void extensionRegistry?.dispose();
     void mcpRuntime?.close();
   });
-  const ask = () =>
-    rl.question("\nfreeloop> ", async (line) => {
+  const ask = () => {
+    process.stdout.write("\n"); // Keep the spacer outside readline redraws.
+    rl.question("freeloop> ", async (line) => {
       const input = line.trim();
       if (!input) return ask();
       if (input === "/exit" || input === "/quit") {
@@ -786,7 +789,7 @@ async function main(): Promise<void> {
       }
       ask();
     });
-
+  };
   ask();
 }
 
