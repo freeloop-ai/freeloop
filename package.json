@@ -1,5 +1,5 @@
 {
-  "name": "freeloop",
+  "name": "@freeloop-ai/cli",
   "version": "0.1.0",
   "description": "TypeScript rewrite of FreeHand's minimal model-facing agent harness with auto credential discovery, OS sandbox, tree sessions, daemon/ACP/RPC protocols, and IM event adapters.",
   "type": "module",
@@ -19,6 +19,17 @@
     "README.md",
     "LICENSE"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/freeloop-ai/freeloop.git"
+  },
+  "homepage": "https://github.com/freeloop-ai/freeloop#readme",
+  "bugs": {
+    "url": "https://github.com/freeloop-ai/freeloop/issues"
+  },
   "engines": {
     "node": ">=22.0.0"
   },

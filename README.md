@@ -29,19 +29,26 @@ The Feishu bridge learns names from admitted chats in memory. For persistence ac
 
 ## Releases
 
-Use Node.js 22 or later and authenticate the GitHub CLI (`gh`). From a clone of this repository, run `gh release list` to find a published release. If none is available, [build from source](#from-source).
+Use Node.js 22 or later. Install the published CLI package from npm (the command name stays `freeloop`):
 
-To install a release, set `tag` to a listed tag with a tarball attached (for example, `v0.1.0`):
+```bash
+npm install --global @freeloop-ai/cli &&
+  freeloop --version
+```
+
+Or install directly from a GitHub Release tarball (set `tag` to a listed tag from `gh release list`, for example `v0.1.0`):
 
 ```bash
 tag=v0.1.0
-archive="freeloop-${tag#v}.tgz"
+archive="freeloop-ai-cli-${tag#v}.tgz"
 gh release download "$tag" --pattern "$archive" &&
   npm install --global "./$archive" &&
   freeloop --version
 ```
 
-Maintainers publish by pushing a `vX.Y.Z` tag pointing to a commit on `main` whose `package.json` version matches the tag. The release workflow builds and tests that commit, installs its tarball in a temporary project, and attaches the verified tarball to the GitHub Release.
+If no release is available yet, [build from source](#from-source).
+
+Maintainers publish by pushing a `vX.Y.Z` tag pointing to a commit on `main` whose `package.json` version matches the tag. The release workflow builds and tests that commit, smoke-tests the `@freeloop-ai/cli` tarball (verifying the `freeloop` binary and package exports), publishes `@freeloop-ai/cli` to npm (using the `NPM_TOKEN` secret or npm Trusted Publishing), and attaches the verified tarball to the GitHub Release.
 
 ## Quick Start
 
@@ -159,7 +166,7 @@ import {
   ApprovalGate, createIMApprovalGuardian, createSandboxGuardModule,
   FeishuSessionBridge, FreeLoopKernel, LarkCliEventSource,
   type FreeLoopKernelOptions, type PersonalTransport,
-} from "freeloop";
+} from "@freeloop-ai/cli";
 
 export function connectBot(root: string, kernel: FreeLoopKernelOptions, profile: string, botIds: string[],
   authorize: (chatId: string, actorId: string) => boolean, personalTransport?: PersonalTransport) {
@@ -228,7 +235,7 @@ Hosts can use `daemon.mesh` or construct a `SessionMesh` with a session factory.
 
 - **Configuration**: Auto-loads `~/.freeloop/mcp.json` and `<cwd>/.freeloop/mcp.json` (`mcpServers` / `servers` format), or explicit `--mcp-config <path>` (`FREELOOP_MCP_CONFIG`) and `--mcp-oauth-tokens <path>` (`FREELOOP_MCP_OAUTH_TOKENS`). ACP hosts can also pass `mcpServers` in `session/new` and `session/load` (`agentCapabilities.mcpCapabilities.http = true`).
 - **Zero resident context & credential isolation**: Sessions keep the base `systemPrompt` strictly static (no dynamic MCP server list is injected into resident context by default, protecting prompt caches). Capabilities are discovered on demand via `freeloop mcp --help` and routed through an authenticated loopback (`FREELOOP_MCP_URL` / `FREELOOP_MCP_TOKEN`) or daemon (`FREELOOP_DAEMON_URL` / `FREELOOP_DAEMON_TOKEN`) RPC bridge. Upstream MCP OAuth tokens and headers stay on the host and are masked by `sandbox-guard`.
-- **Embeddable runtime API**: Hosts can also import `assembleKernel`, `startMcpSessionRuntime`, and `resolveSessionDir` directly from `freeloop` (`src/runtime.ts`) without spawning the CLI.
+- **Embeddable runtime API**: Hosts can also import `assembleKernel`, `startMcpSessionRuntime`, and `resolveSessionDir` directly from `@freeloop-ai/cli` (`src/runtime.ts`) without spawning the CLI.
 - **Binary media spill**: Base64 `image`, `audio`, and binary resource payloads returned by `freeloop mcp call` / `read` are automatically decoded and saved to disk (`--output-dir`, `$FREELOOP_SESSION/mcp-media/`, or a private temp dir), printing only the file path and size so large media never bloat model context.
 
 ```sh

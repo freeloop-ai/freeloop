@@ -10,6 +10,7 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,8 +26,10 @@ jobs:
       - name: Check release tag
         shell: bash
         run: |
+          set -euo pipefail
           n='(0|[1-9][0-9]*)'
           [[ "$GITHUB_REF_NAME" =~ ^v${n}\.${n}\.${n}$ ]]
+          test "$(node -p "require('./package.json').name")" = "@freeloop-ai/cli"
           test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
           git merge-base --is-ancestor HEAD origin/main
       - run: pnpm install --frozen-lockfile
@@ -34,16 +37,37 @@ jobs:
       - run: pnpm run build
       - run: pnpm test
       - name: Pack and smoke-test the tarball
+        shell: bash
         run: |
-          npm pack --pack-destination "$RUNNER_TEMP"
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          archive="freeloop-ai-cli-${version}.tgz"
+          packed="$(npm pack --pack-destination "$RUNNER_TEMP" | tail -n 1)"
+          test "$packed" = "$archive"
           cd "$(mktemp -d)"
           npm init -y >/dev/null
-          npm install --offline --no-audit --no-fund "$RUNNER_TEMP/freeloop-${GITHUB_REF_NAME#v}.tgz"
-          test "$(./node_modules/.bin/freeloop --version)" = "${GITHUB_REF_NAME#v}"
-          node --input-type=module -e 'import { FreeLoopKernel } from "freeloop"; import assert from "node:assert/strict"; assert.equal(typeof FreeLoopKernel, "function")'
-          test -s node_modules/freeloop/dist/index.d.ts
-          test -s node_modules/freeloop/LICENSE
+          npm install --offline --no-audit --no-fund "$RUNNER_TEMP/$archive"
+          test "$(./node_modules/.bin/freeloop --version)" = "$version"
+          node --input-type=module -e 'import { FreeLoopKernel } from "@freeloop-ai/cli"; import assert from "node:assert/strict"; assert.equal(typeof FreeLoopKernel, "function")'
+          test -s node_modules/@freeloop-ai/cli/dist/index.d.ts
+          test -s node_modules/@freeloop-ai/cli/LICENSE
+      - name: Publish to npm
+        shell: bash
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          archive="freeloop-ai-cli-${GITHUB_REF_NAME#v}.tgz"
+          if [ -n "$NPM_TOKEN" ]; then
+            NPM_CONFIG_USERCONFIG="$(mktemp)"
+            trap 'rm -f "$NPM_CONFIG_USERCONFIG"' EXIT
+            chmod 600 "$NPM_CONFIG_USERCONFIG"
+            printf '//registry.npmjs.org/:_authToken=%s\n' "$NPM_TOKEN" > "$NPM_CONFIG_USERCONFIG"
+            export NPM_CONFIG_USERCONFIG
+          fi
+          npm publish "$RUNNER_TEMP/$archive" --access public
       - name: Publish GitHub Release
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/freeloop-${GITHUB_REF_NAME#v}.tgz" --verify-tag --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/freeloop-ai-cli-${GITHUB_REF_NAME#v}.tgz" --verify-tag --generate-notes
