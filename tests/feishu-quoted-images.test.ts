@@ -24,11 +24,12 @@ function setup(kind = "image", chatId = "chat") {
     return dest;
   });
   const onError = vi.fn();
+  const getInboundSnapshot = vi.fn(async () => parent);
   const bridge = new FeishuSessionBridge({
     mediaDir, gate: new ApprovalGate(), onError,
     messenger: {
       sendCard: async () => "card", replyCard: async () => "card", patchCard: async () => {},
-      getInboundSnapshot: async () => parent, getMessage: async () => parent?.peerMessage,
+      getInboundSnapshot, getMessage: async () => parent?.peerMessage,
       listThreadMessages: async () => parent?.peerMessage ? [parent.peerMessage] : [],
       downloadResource,
     },
@@ -40,7 +41,7 @@ function setup(kind = "image", chatId = "chat") {
       },
     }),
   });
-  return { bridge, prompts, downloadResource, onError, parent };
+  return { bridge, prompts, downloadResource, onError, parent, getInboundSnapshot };
 }
 
 describe("Feishu quoted images", () => {
@@ -110,4 +111,69 @@ it.each(["quote", "direct"])("retries only missing images after partial %s deliv
     { type: "input_text", text: "[Quoted message]\n[Quoted images attached: 1/1]\n\nexplain" }, image,
   ]);
   expect(prompts[2]).toBe("explain");
+});
+
+describe("Feishu rendered inbound images", () => {
+  const direct = { chatId: "chat", senderId: "author", messageId: "parent", mentioned: true, text: "" };
+  const post = { ...direct, messageType: "post" as const, text: "caption\n![Image](img_v3_a-b)" };
+
+  it("recovers standalone images from empty event content", async () => {
+    const { bridge, prompts, downloadResource } = setup();
+    await bridge.handleMessage({ ...direct, messageType: "image" });
+    expect(downloadResource.mock.calls[0]?.slice(0, 3)).toEqual(["parent", "original", "image"]);
+    expect(prompts).toEqual([[image]]);
+  });
+
+  it("only attaches images shared by the event and snapshot, preserving literal markers", async () => {
+    const { bridge, prompts, parent, downloadResource } = setup("post");
+    if (!parent) throw new Error("Missing snapshot");
+    parent.imageKeys = ["img_v3_a-b", "img_new", "img_two"];
+    await bridge.handleMessage({ ...post, text: `${post.text}\n![Image](img_two)![Image](img_literal)` });
+    expect(downloadResource.mock.calls.map(call => call[1])).toEqual(["img_v3_a-b", "img_two"]);
+    expect(prompts).toEqual([[{ type: "input_text", text: "caption\n\n![Image](img_literal)" }, image, image]]);
+  });
+
+  const pair = { ...post, threadId: reply.threadId, text: "first then second\n![Image](img_a)![Image](img_b)" };
+
+  it("keeps event order when the snapshot reverses the images", async () => {
+    const { bridge, parent, downloadResource } = setup("post");
+    if (!parent) throw new Error("Missing snapshot");
+    parent.imageKeys = ["img_b", "img_a"];
+    await bridge.handleMessage(pair);
+    expect(downloadResource.mock.calls.map(call => call[1])).toEqual(["img_a", "img_b"]);
+  });
+
+  it("delivers a snapshot-only image on the first explicit quote exactly once", async () => {
+    const { bridge, prompts, parent, downloadResource } = setup("post");
+    if (!parent) throw new Error("Missing snapshot");
+    parent.imageKeys = ["img_a", "img_c"];
+    await bridge.handleMessage(pair);
+    expect(downloadResource.mock.calls.map(call => call[1])).toEqual(["img_a"]);
+    await bridge.handleMessage(reply);
+    await bridge.handleMessage({ ...reply, messageId: "again" });
+    expect(downloadResource.mock.calls.map(call => call[1])).toEqual(["img_a", "img_c"]);
+    expect(prompts[1]).toEqual([
+      { type: "input_text", text: "[Quoted message]\n[Quoted images attached: 1/1]\n\nexplain" }, image,
+    ]);
+    expect(prompts[2]).toBe("explain");
+  });
+
+  it("keeps event text on lookup failure and rejects mismatched snapshots", async () => {
+    const { bridge, prompts, downloadResource, getInboundSnapshot, onError } = setup("post");
+    const error = new Error("offline");
+    getInboundSnapshot.mockRejectedValueOnce(error);
+    await bridge.handleMessage(post);
+    await bridge.handleMessage({ ...post, messageId: "other" });
+    expect(onError).toHaveBeenCalledWith(error);
+    expect(downloadResource).not.toHaveBeenCalled();
+    expect(prompts).toEqual([post.text, post.text]);
+  });
+
+  it("skips lookups for text, ordinary posts and structured attachments", async () => {
+    const { bridge, getInboundSnapshot } = setup("post");
+    await bridge.handleMessage({ ...direct, text: post.text });
+    await bridge.handleMessage({ ...post, messageId: "plain", text: "hello" });
+    await bridge.handleMessage({ ...post, messageId: "structured", imageKeys: ["original"] });
+    expect(getInboundSnapshot).not.toHaveBeenCalled();
+  });
 });
