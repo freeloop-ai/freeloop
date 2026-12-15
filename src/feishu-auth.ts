@@ -1,8 +1,23 @@
-import { execFile, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import path from "node:path";
 
-const installCommand = "npm install -g @larksuite/cli";
+function cliPrefix() {
+  return path.join(homedir(), ".freeloop", "lark-cli");
+}
+
+// Keep the user's PATH selection first. Feishu services inherit this path too.
+export function includeLocalCli() {
+  const bin = path.join(cliPrefix(), "bin");
+  const current = process.env.PATH;
+  if (existsSync(path.join(bin, "lark-cli")) && !current?.split(path.delimiter).includes(bin)) {
+    process.env.PATH = current ? current + path.delimiter + bin : bin;
+  }
+}
+
 export class MissingCli extends Error {
-  constructor() { super(`Install lark-cli on PATH with ${installCommand}`); }
+  constructor() { super("Run freeloop feishu auth in a terminal to install lark-cli, or use npm install -g @larksuite/cli"); }
 }
 class MissingProfile extends Error {}
 
@@ -34,61 +49,33 @@ export function checkBot(profile: string, run = (args: string[]) => spawnSync("l
 }
 
 function installCli() {
-  console.error(`Running ${installCommand} ...`);
-  const result = spawnSync("npm", ["install", "-g", "@larksuite/cli"], { timeout: 180000, stdio: "ignore" });
-  if (result.status !== 0) {
-    const reason = (result.error as NodeJS.ErrnoException | undefined)?.code ?? result.signal ?? result.status;
-    throw new Error(`Global install failed (${reason}). Check npm and permissions, then try ${installCommand}`);
-  }
-}
-
-function createProfile(profile: string) {
-  return new Promise<void>((resolve, reject) => {
-    // lark-cli prints the verification URL on stderr before waiting for browser approval.
-    // Forward only that line. Other output may include private configuration data.
-    console.error("Requesting a Feishu authorization link ...");
-    let pending = "", shown = false, linkTimedOut = false;
-    const child = execFile("lark-cli", ["config", "init", "--new", "--name", profile], {
-      timeout: 600000, maxBuffer: 256 * 1024,
-    }, error => {
-      clearTimeout(linkTimeout);
-      process.off("SIGINT", cancel);
-      process.off("SIGTERM", cancel);
-      if (linkTimedOut) return reject(new Error("No authorization link received. Check connectivity and update lark-cli before retrying."));
-      if (error) return reject(new Error(`Bot setup failed (${error.signal ?? error.code}). Check lark-cli config init --help and retry freeloop feishu auth.`));
-      resolve();
-    });
-    function cancel() { child.kill(); }
-    const linkTimeout = setTimeout(() => { linkTimedOut = true; cancel(); }, 30000);
-    process.once("SIGINT", cancel);
-    process.once("SIGTERM", cancel);
-    child.stdin?.end();
-    child.stderr?.setEncoding("utf8").on("data", (chunk: string) => {
-      if (shown) return;
-      const lines = (pending + chunk).split("\n");
-      pending = lines.pop() ?? "";
-      for (const line of lines) {
-        const url = line.trim();
-        if (/^https:\/\/open\.(?:feishu\.cn|larksuite\.com)\/page\/cli\?user_code=[\w%.-]+(?:&(?:lpv|ocv|from)=[\w%+.-]+)*$/.test(url)) {
-          clearTimeout(linkTimeout);
-          console.error(`Open this link to authorize your bot, then return here:\n${url}\nWaiting for approval ...`);
-          shown = true;
-          break;
-        }
-      }
-    });
+  console.error(`Installing @larksuite/cli in ${cliPrefix()} ...`);
+  const result = spawnSync("npm", ["install", "-g", "--prefix", cliPrefix(), "@larksuite/cli"], {
+    cwd: homedir(), timeout: 180000, encoding: "utf8", stdio: ["ignore", "ignore", "pipe"],
   });
+  if (result.status !== 0) {
+    const code = result.stderr?.match(/^npm (?:ERR!|error) code ([A-Z0-9_]+)/m)?.[1];
+    const reason = (result.error as NodeJS.ErrnoException | undefined)?.code ?? result.signal ?? code ?? result.status;
+    if (result.stderr?.includes("spawnSync curl ENOENT")) throw new Error("The lark-cli installer needs curl on PATH. Install curl and retry.");
+    if (reason === "ENOENT") throw new Error("Cannot find npm on PATH. Install npm and retry.");
+    const hint = reason === "EACCES" || reason === "EPERM" || reason === 243
+      ? `Check write access to ${cliPrefix()} and the npm cache.`
+      : "Check the npm log and your connection to the registry and binary download server.";
+    throw new Error(`Local install failed (${reason}). ${hint}`);
+  }
+  includeLocalCli();
 }
 
 type Prompt = (question: string) => Promise<string>;
 
 export async function withCli<T>(action: () => T, prompt?: Prompt): Promise<T> {
   try { return action(); } catch (error) {
-    if (!(error instanceof MissingCli) || !prompt ||
-        !/^y(es)?$/i.test(await prompt(`lark-cli was not found. Install globally with ${installCommand}? [y/N] `))) throw error;
+    if (!(error instanceof MissingCli) || !prompt) throw error;
+    const answer = await prompt(`lark-cli was not found. Install @larksuite/cli in ${cliPrefix()} for this user? [y/N] `);
+    if (!/^y(es)?$/i.test(answer.trim())) throw new Error("lark-cli installation cancelled.");
     installCli();
     try { return action(); } catch (retry) {
-      if (retry instanceof MissingCli) throw new Error("Installation finished but lark-cli is still missing. Check the global npm bin directory on PATH.");
+      if (retry instanceof MissingCli) throw new Error(`Installation finished but lark-cli is still missing. Check ${cliPrefix()}/bin.`);
       throw retry;
     }
   }
@@ -96,9 +83,17 @@ export async function withCli<T>(action: () => T, prompt?: Prompt): Promise<T> {
 
 export async function setupBot(profile: string, prompt?: Prompt) {
   try { return await withCli(() => checkBot(profile), prompt); } catch (error) {
-    if (!(error instanceof MissingProfile) || !prompt ||
-        !/^y(es)?$/i.test(await prompt(`Create a new Feishu bot for profile ${profile}? [y/N] `))) throw error;
-    await createProfile(profile);
-    return checkBot(profile);
+    if (!(error instanceof MissingProfile) || !prompt) throw error;
+    console.error(`Opening lark-cli setup for profile ${profile}. Choose a new or existing Feishu app.`);
+    const result = spawnSync("lark-cli", ["config", "init", "--name", profile], { stdio: "inherit", timeout: 600000 });
+    if (result.signal === "SIGINT" || result.status === 130) throw new Error("Feishu setup cancelled.");
+    if (result.status !== 0) {
+      const reason = (result.error as NodeJS.ErrnoException | undefined)?.code ?? result.signal ?? result.status;
+      throw new Error(`Bot setup failed (${reason}).`);
+    }
+    try { return checkBot(profile); } catch (retry) {
+      if (retry instanceof MissingProfile) throw new Error(`No configuration saved for profile ${profile}.`);
+      throw retry;
+    }
   }
 }

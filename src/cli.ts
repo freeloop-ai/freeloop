@@ -75,7 +75,10 @@ async function main(): Promise<void> {
   }
   if (parsed.command === "mcp") return mcpCommand(parsed.positionals, parsed.flags);
   if (parsed.command === "skill") return skillCommand(parsed.positionals, parsed.flags);
-  if (parsed.command === "login") return loginCommand(parsed.positionals, parsed.flags);
+  if (parsed.command === "login") {
+    if (process.argv.length === 3 && process.stdin.isTTY && process.stdout.isTTY) return onboard("login");
+    return loginCommand(parsed.positionals, parsed.flags);
+  }
   if (parsed.command === "logout") return logoutCommand(parsed.positionals, parsed.flags);
   if (parsed.command === "models") return modelsCommand(parsed.positionals, parsed.flags);
   if (parsed.command === "trust") return trustCommand(parsed.positionals, parsed.flags);
@@ -99,8 +102,8 @@ async function main(): Promise<void> {
         : DEFAULT_SESSIONS_ROOT;
   const sandboxMode = (typeof parsed.flags.sandbox === "string" ? parsed.flags.sandbox : (settings.sandbox ?? "off")) as SandboxMode;
   const allowNetwork = parsed.flags["no-net"] ? false : (settings.allowNetwork ?? true);
-  let model = typeof parsed.flags.model === "string" ? parsed.flags.model : settings.model;
-  let providerId = typeof parsed.flags.provider === "string" ? parsed.flags.provider : settings.provider;
+  const model = typeof parsed.flags.model === "string" ? parsed.flags.model : settings.model;
+  const providerId = typeof parsed.flags.provider === "string" ? parsed.flags.provider : settings.provider;
   const reasoningEffort = parseReasoningEffort(parsed.flags["reasoning-effort"]) ?? settings.reasoningEffort;
   const promptCacheKey =
     parsed.flags["prompt-cache-key"] === true
@@ -159,7 +162,7 @@ async function main(): Promise<void> {
   }
 
   if (parsed.command === "init") {
-    await onboard("init", model);
+    await onboard("init");
     return;
   }
 
@@ -425,11 +428,7 @@ async function main(): Promise<void> {
     explicitSessionId = match.sessionId;
   }
   if (!parsed.command && parsed.flags.prompt === undefined && !parsed.images.length) {
-    if (await onboard("repl", model)) {
-      const updated = loadFreeloopSettings({ cwd }).settings;
-      model = updated.model;
-      if (typeof parsed.flags.provider !== "string") providerId = updated.provider;
-    }
+    await onboard("repl");
   } else if (!promptText && !parsed.images.length) {
     throw new Error("Supply a prompt with -p or freeloop run.");
   }
