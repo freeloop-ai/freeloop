@@ -58,6 +58,10 @@ function resolveExtensionSettingPath(raw: string, baseDir: string, homeDir: stri
   return path.isAbsolute(trimmed) ? path.resolve(trimmed) : path.resolve(baseDir, trimmed);
 }
 
+function settingId(value: unknown): string | undefined {
+  return typeof value === "string" ? value.trim() || undefined : undefined;
+}
+
 function readSettingsFile(
   filePath: string,
   scope: "user" | "project",
@@ -81,8 +85,19 @@ function readSettingsFile(
   const obj = parsed as Record<string, unknown>;
   const out: FreeloopSettings = {};
 
-  if (typeof obj.model === "string" && obj.model.trim()) out.model = obj.model.trim();
-  if (typeof obj.provider === "string" && obj.provider.trim()) out.provider = obj.provider.trim();
+  // Resolve aliases per file so legacy project settings still override user defaults.
+  function readDefault(key: "defaultModel" | "defaultProvider", legacy: "model" | "provider") {
+    const previous = settingId(obj[legacy]);
+    const next = settingId(obj[key]);
+    if (previous && next && previous !== next) {
+      console.warn(`Conflicting ${legacy} and ${key} in ${filePath}. Keeping ${legacy}. Remove ${legacy} to use ${key}.`);
+    }
+    return previous ?? next;
+  }
+  const model = readDefault("defaultModel", "model");
+  const provider = readDefault("defaultProvider", "provider");
+  if (model) out.model = model;
+  if (provider) out.provider = provider;
   if (obj.reasoningEffort === "off" || obj.reasoningEffort === "minimal" || obj.reasoningEffort === "low" || obj.reasoningEffort === "medium" || obj.reasoningEffort === "high" || obj.reasoningEffort === "xhigh") {
     out.reasoningEffort = obj.reasoningEffort;
   }
@@ -170,6 +185,8 @@ export function saveFreeloopSettings(settings: FreeloopSettings, filePath: strin
   const resolved = path.resolve(filePath);
   fs.mkdirSync(path.dirname(resolved), { recursive: true });
   const tmp = `${resolved}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(settings, null, 2) + "\n", "utf-8");
+  const { model, provider, ...rest } = settings;
+  const stored = { ...rest, defaultProvider: provider, defaultModel: model };
+  fs.writeFileSync(tmp, JSON.stringify(stored, null, 2) + "\n", "utf-8");
   fs.renameSync(tmp, resolved);
 }
