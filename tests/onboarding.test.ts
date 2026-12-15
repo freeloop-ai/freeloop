@@ -31,7 +31,7 @@ it.each([[], ["init"], ["-p", "hi"], ["run", "hi"], ["acp"], ["daemon"]].map(arg
   },
 );
 
-async function interact(args: string[], steps: [string, string][], extraEnv: NodeJS.ProcessEnv = {}) {
+async function interact(args: string[], steps: [string, string][], extraEnv: NodeJS.ProcessEnv = {}, expectedError?: string) {
   const child = spawn(process.execPath, [...terminal, cli, ...args], { cwd: home, env: { ...env(), ...extraEnv }, timeout: 6000 });
   let output = "", errors = "";
   child.stdout.setEncoding("utf8").on("data", data => {
@@ -44,7 +44,8 @@ async function interact(args: string[], steps: [string, string][], extraEnv: Nod
   });
   child.stderr.on("data", data => { errors += data; });
   const code = await new Promise(resolve => child.once("close", resolve));
-  expect(code, errors + output).toBe(0);
+  expect(code, errors + output).toBe(expectedError ? 1 : 0);
+  if (expectedError) expect(errors).toContain(expectedError);
   expect(steps).toHaveLength(0);
   expect(output).not.toContain("fixture-key");
   return output;
@@ -309,4 +310,39 @@ it("honors logout even when a running process has cached the linked provider", a
   await expect(transport.complete(provider, {
     model: "gpt-5.4", systemPrompt: "test", items: [], tools: [],
   })).rejects.toThrow("authorization changed");
+});
+
+it.each(["r", "p", "l"])("checks live Agent Plan models on repeated init via %s", async method => {
+  for (const name of ["account-cli", "magpie"]) {
+    fs.writeFileSync(path.join(home, name), "#!/bin/sh\nexit 0\n", { mode: 0o700 });
+  }
+  let ids = ["agent-plan/old", "agent-plan/kept"];
+  const server = http.createServer((_, res) => res.end(JSON.stringify({ data: ids.map(id => ({ id })) })));
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  try {
+    const addr = server.address();
+    if (!addr || typeof addr === "string") throw new Error("Missing port");
+    const extra = { PATH: home, FREELOOP_AGENT_PLAN_PORT: String(addr.port) };
+    await interact(["init"], [["Log in now?", "a"], ["Agent Plan method", "r"], ["Default model (", ""]], extra);
+    const file = path.join(home, "models.json");
+    const original = fs.readFileSync(file, "utf8");
+    const settings = path.join(home, "settings.json");
+    const steps = (): [string, string][] => {
+      const answers: [string, string][] = [["Add or change", "a"], ["Agent Plan method", method]];
+      if (method === "l") answers.push(["Account CLI executable", "account-cli"]);
+      return answers;
+    };
+    ids = ["agent-plan/new", "agent-plan/kept"];
+    const output = await interact(["init"], [...steps(), ["Default model (", "1"]], extra);
+    expect(output).toContain("1. agent-plan/kept");
+    expect(output).not.toContain("agent-plan/old");
+    const saved = fs.readFileSync(settings, "utf8");
+    expect(JSON.parse(saved).model).toBe("agent-plan/kept");
+    ids = ["agent-plan/new"];
+    const failed = await interact(["init"], steps(), extra, "No configured Agent Plan models are available");
+    expect(failed).not.toContain("Default model (");
+    expect(fs.readFileSync(settings, "utf8")).toBe(saved);
+    expect(fs.readFileSync(file, "utf8")).toBe(original);
+  } finally { server.close(); }
 });
