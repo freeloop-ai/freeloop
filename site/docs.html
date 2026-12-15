@@ -267,7 +267,9 @@ freeloop --provider local-openai -m qwen2.5-coder:32b -p "Reply with OK"</pre></
   <p lang="zh-CN"><strong>单次运行。</strong>同时传 <code>--provider</code> 和 <code>-m</code> 区分不同服务下的同名模型。<strong>当前会话。</strong>在 FreeLoop 中输入 <code>/model</code> 查看列表，<code>/model gpt-5-mini</code> 切换模型，<code>/model auto</code> 恢复自动选择。已固定的服务仍会保留。</p>
   <p lang="en"><strong>Future sessions.</strong> Choose a model during <code>freeloop init</code> or merge these fields into <code>~/.freeloop/settings.json</code>. Project <code>.freeloop/settings.json</code> overrides user settings. CLI flags take priority for that run.</p>
   <p lang="zh-CN"><strong>后续会话。</strong>在 <code>freeloop init</code> 时选定模型，或将以下字段合并到 <code>~/.freeloop/settings.json</code>。项目内的 <code>.freeloop/settings.json</code> 可覆盖用户设置，单次命令行参数优先级最高。</p>
-  <div class="code"><button class="copy" type="button">Copy</button><pre>{ "provider": "local-openai", "model": "qwen2.5-coder:32b" }</pre></div>
+  <div class="code"><button class="copy" type="button">Copy</button><pre>{ "defaultProvider": "local-openai", "defaultModel": "qwen2.5-coder:32b" }</pre></div>
+  <p lang="en">Use the model ID exactly as listed in the catalog. If both names in one file specify different nonblank values, FreeLoop warns and keeps the old value (<code>provider</code> or <code>model</code>). Selecting a model in <code>freeloop init</code> saves both new keys.</p>
+  <p lang="zh-CN">模型 ID 按目录原样填写。同一文件中新旧字段都有值且冲突时，FreeLoop 会提示并保留旧字段（<code>provider</code> 或 <code>model</code>）的值。在 <code>freeloop init</code> 中选定模型后，会用新字段保存服务和模型。</p>
   <p lang="en"><strong>No reply?</strong> Run <code>freeloop doctor</code> and <code>freeloop models validate</code>. For 401/403, check the chosen account and model access. For 404, check the API root and model ID. For connection refused, check the server and port from the machine running FreeLoop.</p>
   <p lang="zh-CN"><strong>没有收到回复？</strong>先运行 <code>freeloop doctor</code> 和 <code>freeloop models validate</code>。401/403 请核对账号和模型权限，404 请核对 API 根地址及模型 ID。连接被拒绝时，在运行 FreeLoop 的机器上检查服务和端口。</p>
 

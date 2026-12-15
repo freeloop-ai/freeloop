@@ -98,7 +98,7 @@ async function main(): Promise<void> {
   const sandboxMode = (typeof parsed.flags.sandbox === "string" ? parsed.flags.sandbox : (settings.sandbox ?? "off")) as SandboxMode;
   const allowNetwork = parsed.flags["no-net"] ? false : (settings.allowNetwork ?? true);
   let model = typeof parsed.flags.model === "string" ? parsed.flags.model : settings.model;
-  const providerId = typeof parsed.flags.provider === "string" ? parsed.flags.provider : settings.provider;
+  let providerId = typeof parsed.flags.provider === "string" ? parsed.flags.provider : settings.provider;
   const reasoningEffort = parseReasoningEffort(parsed.flags["reasoning-effort"]) ?? settings.reasoningEffort;
   const promptCacheKey =
     parsed.flags["prompt-cache-key"] === true
@@ -423,7 +423,11 @@ async function main(): Promise<void> {
     explicitSessionId = match.sessionId;
   }
   if (!parsed.command && parsed.flags.prompt === undefined && !parsed.images.length) {
-    model = await onboard("repl", model);
+    if (await onboard("repl", model)) {
+      const updated = loadFreeloopSettings({ cwd }).settings;
+      model = updated.model;
+      if (typeof parsed.flags.provider !== "string") providerId = updated.provider;
+    }
   } else if (!promptText && !parsed.images.length) {
     throw new Error("Supply a prompt with -p or freeloop run.");
   }
