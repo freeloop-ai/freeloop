@@ -57,11 +57,11 @@ const login = (): [string, string][] => [
 
 it("logs in on first terminal launch, saves the selection and enters the REPL", async () => {
   const settings = path.join(home, "settings.json");
-  fs.writeFileSync(settings, JSON.stringify({ maxTurns: 4, other: true }));
+  fs.writeFileSync(settings, JSON.stringify({ maxTurns: 4, other: true, provider: "old", defaultProvider: "old" }));
   const output = await interact([], [...login(), ["Default model (", "1"], ["freeloop>", "/exit"]]);
   const saved = JSON.parse(fs.readFileSync(settings, "utf8"));
-  expect(saved).toMatchObject({ maxTurns: 4, other: true, model: expect.any(String) });
-  expect(output).toContain(`Saved default model ${saved.model}`);
+  expect(saved).toEqual({ maxTurns: 4, other: true, defaultProvider: "openai", defaultModel: expect.any(String) });
+  expect(output).toContain(`Saved default model ${saved.defaultModel}`);
   expect(await interact([], [["freeloop>", "/exit"]])).not.toContain("Log in now?");
 });
 
@@ -186,7 +186,7 @@ it("only saves confirmed Agent Plan chat models, preserving gateway IDs and exis
       name: "Agent Plan", api: "openai-chat", baseUrl: `http://127.0.0.1:${port}/v1`,
       models: [{ id: "agent-plan/test", input: ["text"], reasoning: false, contextWindow: 32000, maxOutputTokens: 4096 }],
     });
-    expect(JSON.parse(fs.readFileSync(path.join(home, "settings.json"), "utf8")).model).toBe("agent-plan/test");
+    expect(JSON.parse(fs.readFileSync(path.join(home, "settings.json"), "utf8"))).toMatchObject({ defaultProvider: "agent-plan", defaultModel: "agent-plan/test" });
     expect(fs.existsSync(path.join(home, "auth.json"))).toBe(false);
     expect(await interact(["init"], [["Add or change", ""]], extra)).not.toContain("Log in now?");
     expect(fs.readFileSync(file, "utf8")).toBe(saved);
@@ -217,6 +217,9 @@ it("links Codex only by consent and uses the current account for GPT without per
   const before = fs.readFileSync(file, "utf8");
   const output = await interact(["init"], [["Log in now?", "c"], ["Allow read-only reuse", "y"], ["Default model (", "gpt-5.4"], ["Create starter catalog", "n"]]);
   expect(output).toContain("Agent Plan");
+  expect(JSON.parse(fs.readFileSync(path.join(home, "settings.json"), "utf8"))).toEqual({
+    defaultProvider: "openai-codex", defaultModel: "gpt-5.4",
+  });
   expect(output).not.toContain("Authentication methods");
   expect(fs.readFileSync(file, "utf8")).toBe(before);
   expect(JSON.parse(fs.readFileSync(path.join(home, "auth.json"), "utf8"))).toEqual({
@@ -350,7 +353,7 @@ it.each(repeatCases)("checks Agent Plan auto via $method with savedOld=$savedOld
     expect(output).toContain("1. agent-plan/kept");
     expect(output).not.toContain("agent-plan/old");
     const saved = fs.readFileSync(settings, "utf8");
-    expect(JSON.parse(saved).model).toBe("agent-plan/kept");
+    expect(JSON.parse(saved).defaultModel).toBe("agent-plan/kept");
     await promisify(execFile)(process.execPath, [cli, "-p", "hi"], { cwd: home, env: env(), timeout: 4000 });
     expect(requested).toEqual(["agent-plan/kept"]);
     // A saved live model makes Enter safe even if the first catalog entry is retired.
@@ -360,5 +363,49 @@ it.each(repeatCases)("checks Agent Plan auto via $method with savedOld=$savedOld
     expect(failed).not.toContain("Default model (");
     expect(fs.readFileSync(settings, "utf8")).toBe(saved);
     expect(fs.readFileSync(file, "utf8")).toBe(original);
+  } finally { server.close(); }
+});
+
+it("routes matching model IDs with Pi settings, catalog and API-key files", async () => {
+  const requests: string[] = [];
+  const server = http.createServer(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    requests.push(`${req.url} ${JSON.parse(body).model} ${req.headers.authorization}`);
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify({ choices: [{ message: { content: "OK" }, finish_reason: "stop" }] }));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  try {
+    const addr = server.address();
+    if (!addr || typeof addr === "string") throw new Error("Expected TCP listener");
+    const endpoint = (id: string) => ({
+      baseUrl: `http://127.0.0.1:${addr.port}/${id}`, api: "openai-completions",
+      models: [{ id: "first" }, { id: "org/shared" }],
+    });
+    const write = (file: string, data: unknown) => fs.writeFileSync(path.join(home, file), JSON.stringify(data));
+    write("models.json", { providers: { alpha: endpoint("alpha"), beta: endpoint("beta") } });
+    write("auth.json", { alpha: { type: "api_key", key: "fixture-a" }, beta: { type: "api_key", key: "fixture-b" } });
+    write("settings.json", { defaultProvider: " beta ", defaultModel: "org/shared" });
+    const run = (...args: string[]) => promisify(execFile)(process.execPath, [cli, ...args, "-p", "hi"], {
+      cwd: home, env: env(), timeout: 4000,
+    });
+    expect((await run()).stderr).not.toContain("Conflicting");
+    write("settings.json", { defaultProvider: "beta", defaultModel: "org/shared", provider: "alpha", model: "first" });
+    const { stderr } = await run();
+    expect(stderr).toContain("Conflicting provider and defaultProvider");
+    expect(stderr).toContain("Conflicting model and defaultModel");
+    write("settings.json", { defaultProvider: "beta", defaultModel: "org/shared" });
+    fs.mkdirSync(path.join(home, ".freeloop"), { recursive: true });
+    write(".freeloop/settings.json", { defaultProvider: " ", provider: "alpha", defaultModel: 42, model: "first" });
+    await run();
+    await run("--provider", "beta", "-m", "org/shared");
+    expect(requests).toEqual([
+      "/beta/chat/completions org/shared Bearer fixture-b",
+      "/alpha/chat/completions first Bearer fixture-a",
+      "/alpha/chat/completions first Bearer fixture-a",
+      "/beta/chat/completions org/shared Bearer fixture-b",
+    ]);
   } finally { server.close(); }
 });

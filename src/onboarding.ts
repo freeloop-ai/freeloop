@@ -35,7 +35,7 @@ export function requireProvider() {
   if (!hasUsableProvider(sanitizeProviders(discoverLocalProviders()))) throw new Error(missingProvider);
 }
 
-function saveDefault(model: string) {
+function saveDefault(provider: string, model: string) {
   const file = resolveUserSettingsPath();
   let current: Record<string, unknown> = {};
   if (fs.existsSync(file)) {
@@ -46,8 +46,7 @@ function saveDefault(model: string) {
       throw new Error(`Cannot update invalid settings at ${file}. Your login is saved.`);
     }
   }
-  if (model.startsWith("openai-codex/") || model.startsWith("agent-plan/")) delete current.provider;
-  saveFreeloopSettings({ ...current, model }, file);
+  saveFreeloopSettings({ ...current, provider, model }, file);
   console.log(`Saved default model ${model} in ${file}`);
 }
 
@@ -63,7 +62,8 @@ export async function onboard(mode: "init" | "repl", currentModel?: string) {
   }
   const providers = report?.discoveredProviders ?? sanitizeProviders(discoverLocalProviders());
   const needsLogin = !hasUsableProvider(providers);
-  if (!init && !needsLogin) return currentModel;
+  if (!init && !needsLogin) return false;
+  let saved = false;
   if (!interactive && needsLogin) throw new Error(missingProvider);
   if (interactive) {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
@@ -117,8 +117,8 @@ export async function onboard(mode: "init" | "repl", currentModel?: string) {
               console.log(requireChoice ? "Choose an available model by number or ID." : "Select a listed model or press Enter.");
               continue;
             }
-            currentModel = id === "openai-codex" ? `${id}/${selected.id}` : selected.id;
-            saveDefault(currentModel);
+            saveDefault(id, selected.id);
+            saved = true;
             break;
           }
         }
@@ -130,5 +130,5 @@ export async function onboard(mode: "init" | "repl", currentModel?: string) {
     } finally { rl.close(); }
   }
   if (init) console.log("Next steps\n  freeloop\n  freeloop acp\n  freeloop feishu start --profile <name>");
-  return currentModel;
+  return saved;
 }
