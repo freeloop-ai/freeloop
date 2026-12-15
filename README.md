@@ -195,6 +195,6 @@ Full CLI reference, configuration files (`auth.json`, `models.json`, `mcp.json`,
 
 ## Acknowledgments & License
 
-In the lineage of [FreeHand](https://github.com/microsoft/FreeHand) and Codex.
+In the lineage of [FreeHand](https://github.com/microsoft/FreeHand), [pi](https://pi.dev), and Codex.
 
 Released under the [MIT License](LICENSE).
