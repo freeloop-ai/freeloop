@@ -28,6 +28,46 @@ freeloop init
 
 `freeloop init` checks your runtime, OS sandbox, and providers, guides OAuth or API-key login (`~/.freeloop/auth.json`), and can initialize `~/.freeloop/models.json`.
 
+### Connect a model
+
+**Built-in provider.** In `freeloop init`, choose `y`, select a provider, sign in and choose a default model. For OpenAI API access you can also run `freeloop login openai` or set `OPENAI_API_KEY` in your shell. ChatGPT subscribers can use `freeloop login openai-codex` instead.
+
+List model IDs, then test one your account can use. This OpenAI example makes a real request.
+
+```bash
+freeloop models list
+freeloop --provider openai -m gpt-5-mini -p "Reply with OK"
+```
+
+**Coming from [Pi](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/models.md)?** Pi uses `/login` and `/model` (Ctrl+S saves a default). `pi --list-models` maps to `freeloop models list`, and `pi --provider openai --model gpt-5-mini` maps to `freeloop --provider openai -m gpt-5-mini`. In a FreeLoop session, `/model` lists models, `/model gpt-5-mini` switches for this session and `/model auto` restores automatic selection within any pinned provider. To persist a choice, use `freeloop init` or edit `~/.freeloop/settings.json`.
+
+<details>
+<summary>Local model or OpenAI-compatible gateway</summary>
+
+Run `freeloop models path` to locate `models.json`. If it does not exist, `freeloop models init` creates a starter for a running local server. Set its `baseUrl` and model `id` to match your server. The starter uses Ollama's default port and assumes the example model is already installed. For an existing catalog, merge this entry into `providers` under an unused name, then adjust the command below to match.
+
+```json
+{
+  "providers": {
+    "local-openai": {
+      "baseUrl": "http://127.0.0.1:11434/v1",
+      "api": "openai-completions",
+      "models": [{ "id": "qwen2.5-coder:32b" }]
+    }
+  }
+}
+```
+
+```bash
+freeloop models validate
+freeloop models list
+freeloop --provider local-openai -m qwen2.5-coder:32b -p "Reply with OK"
+```
+
+See [model setup and troubleshooting](https://freeloop-ai.github.io/freeloop/docs.html#providers) for authenticated gateways and project defaults.
+
+</details>
+
 <details>
 <summary>Reuse Codex or sign in to Agent Plan</summary>
 

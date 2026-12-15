@@ -218,14 +218,56 @@ freeloop doctor   <span class="c"><span lang="en"># runtime, sandbox backend, pr
   <p class="note" lang="zh-CN">headless <code>-p</code>、ACP 与 daemon 模式不会交互引导。请先用 <code>freeloop login</code> 或 <code>OPENAI_API_KEY</code> 等环境变量配置 provider，否则会报错退出。</p>
 
   <h2 id="providers"><span lang="en">Providers &amp; models</span><span lang="zh-CN">Provider 与模型</span></h2>
-  <p lang="en">Credentials are stored in <code>~/.freeloop/auth.json</code> (mode 0600). Built-in OAuth providers are <code>anthropic</code>, <code>openai-codex</code>, <code>openrouter</code> and <code>github-copilot</code>. An API key may be a literal, a <code>"$ENV_VAR"</code> reference, or <code>"!command"</code> to read it from a secret manager. Custom providers and models go in <code>~/.freeloop/models.json</code>.</p>
-  <p lang="zh-CN">凭证保存在 <code>~/.freeloop/auth.json</code>（权限 0600）。内置 OAuth provider 有 <code>anthropic</code>、<code>openai-codex</code>、<code>openrouter</code>、<code>github-copilot</code>。API key 可以是字面值、<code>"$ENV_VAR"</code> 引用，或 <code>"!command"</code>（从 secret manager 读取）。自定义 provider 和模型写在 <code>~/.freeloop/models.json</code>。</p>
-  <div class="code"><button class="copy" type="button">Copy</button><pre>freeloop login anthropic --method oauth
-freeloop login --list
-freeloop logout --all
-freeloop models init
-freeloop models validate
-freeloop providers --json</pre></div>
+  <p lang="en">Choose a built-in provider if you have an account or API key. For a local server or a custom URL, skip to <a href="#custom-models">compatible endpoints</a>.</p>
+  <p lang="zh-CN">已有账号或 API 密钥，先看内置服务。使用本地模型或自定义网关，直接看<a href="#custom-models">兼容接口</a>。</p>
+  <h3 id="builtin-models"><span lang="en">Sign in and test a model</span><span lang="zh-CN">登录并验证模型</span></h3>
+  <p lang="en">Run <code>freeloop init</code> and choose <code>y</code> to see providers. Follow the prompts to sign in and choose a default. You can also sign in directly. Choose one of these commands.</p>
+  <p lang="zh-CN">运行 <code>freeloop init</code>，输入 <code>y</code> 查看服务列表，按提示登录并选择默认模型。也可以按账号类型选择下面一条命令直接登录。</p>
+  <p lang="en"><strong>OpenAI API key.</strong> Enter it at the prompt, or skip login if your shell already exports <code>OPENAI_API_KEY</code>.</p>
+  <p lang="zh-CN"><strong>OpenAI API 密钥。</strong>按提示输入密钥。如果当前终端已设置 <code>OPENAI_API_KEY</code>，可以跳过登录。</p>
+  <div class="code"><button class="copy" type="button">Copy</button><pre>freeloop login openai</pre></div>
+  <p lang="en"><strong>ChatGPT subscription.</strong> Choose browser or device sign-in. Use <code>openai-codex</code> as the provider in the test below and pick a model from its list.</p>
+  <p lang="zh-CN"><strong>ChatGPT 订阅。</strong>选择浏览器或设备码登录。验证时把下方的服务名换成 <code>openai-codex</code>，并选择该服务下列出的模型。</p>
+  <div class="code"><button class="copy" type="button">Copy</button><pre>freeloop login openai-codex</pre></div>
+  <p lang="en">Check the provider and model IDs. The last command sends a real request and may incur charges. A reply confirms the connection.</p>
+  <p lang="zh-CN">先查看服务和模型 ID。最后一条命令会实际调用模型，可能产生费用。收到回复说明请求已跑通。</p>
+  <div class="code"><button class="copy" type="button">Copy</button><pre>freeloop providers
+freeloop models list
+freeloop --provider openai -m gpt-5-mini -p "Reply with OK"</pre></div>
+  <p lang="en">FreeLoop stores saved logins in <code>~/.freeloop/auth.json</code>. Keep this file private. To remove one saved login, run <code>freeloop logout openai</code> with the relevant provider ID. This leaves environment variables unchanged.</p>
+  <p lang="zh-CN">FreeLoop 将登录信息保存在 <code>~/.freeloop/auth.json</code>，请勿分享该文件。退出单个服务可运行 <code>freeloop logout openai</code>，将 <code>openai</code> 换成对应服务 ID。该操作不会清除环境变量。</p>
+  <h3 id="custom-models"><span lang="en">Connect a local server or gateway</span><span lang="zh-CN">接入本地模型或自定义网关</span></h3>
+  <p lang="en">Start an OpenAI Chat Completions compatible server with tool calling enabled. For Ollama, run <code>ollama list</code> to check installed model tags. Find the active configuration paths first.</p>
+  <p lang="zh-CN">先启动支持工具调用、兼容 OpenAI Chat Completions 的服务。使用 Ollama 时，可用 <code>ollama list</code> 查看已安装的模型标签。先确认配置路径。</p>
+  <div class="code"><button class="copy" type="button">Copy</button><pre>freeloop models path</pre></div>
+  <p lang="en">If <code>~/.freeloop/models.json</code> is missing, run <code>freeloop models init</code> to generate a starter. For an existing catalog, merge the <code>local-openai</code> entry into <code>providers</code> under an unused name. This minimal example assumes the model is already running.</p>
+  <p lang="zh-CN">若没有 <code>~/.freeloop/models.json</code>，运行 <code>freeloop models init</code> 生成模板。已有配置时，给 <code>providers</code> 增加一个名称未被占用的服务条目，保留原有内容。下面的最小示例假设本地模型已可用。</p>
+  <div class="code"><button class="copy" type="button">Copy</button><pre>{
+  "providers": {
+    "local-openai": {
+      "baseUrl": "http://127.0.0.1:11434/v1",
+      "api": "openai-completions",
+      "models": [{ "id": "qwen2.5-coder:32b" }]
+    }
+  }
+}</pre></div>
+  <p lang="en">Replace <code>baseUrl</code> with the API root, omitting <code>/chat/completions</code>. Use the exact model ID, including tags or slashes. For a trusted HTTPS gateway that requires a key, add <code>&quot;apiKey&quot;: &quot;$MY_GATEWAY_KEY&quot;</code> next to <code>api</code> and set <code>MY_GATEWAY_KEY</code> in the launching environment. A local service without authentication needs no key.</p>
+  <p lang="zh-CN">将 <code>baseUrl</code> 换成 API 根地址，不要附加 <code>/chat/completions</code>。模型 ID 要保留完整标签或斜杠。可信的 HTTPS 网关若要求密钥，在 <code>api</code> 同级添加 <code>&quot;apiKey&quot;: &quot;$MY_GATEWAY_KEY&quot;</code>，并在启动进程的环境中设置 <code>MY_GATEWAY_KEY</code>。免认证的本地服务可省略此字段。</p>
+  <div class="code"><button class="copy" type="button">Copy</button><pre>freeloop models validate
+freeloop models list
+freeloop --provider local-openai -m qwen2.5-coder:32b -p "Reply with OK"</pre></div>
+  <p lang="en">Validation checks the file locally. The last command tests the server. Adjust both IDs if you changed the example. In an open session, run <code>/reload</code> after editing the catalog.</p>
+  <p lang="zh-CN"><code>validate</code> 只检查配置文件，最后一条命令才会请求服务。修改示例后，请同步替换命令里的服务名和模型 ID。已打开的会话可用 <code>/reload</code> 重新读取模型目录。</p>
+  <h3 id="model-defaults"><span lang="en">Switch models or save a default</span><span lang="zh-CN">切换模型或保存默认值</span></h3>
+  <p lang="en">In <a href="https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/models.md">Pi</a>, use <code>/login</code>, then <code>/model</code> and Ctrl+S to save a default. <code>pi --list-models</code> lists models. Pi uses <code>~/.pi/agent/models.json</code> by default. FreeLoop uses its own files under <code>~/.freeloop/</code>.</p>
+  <p lang="zh-CN"><a href="https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/models.md">Pi</a> 中用 <code>/login</code> 登录，<code>/model</code> 选择模型，按 Ctrl+S 保存默认值。终端可运行 <code>pi --list-models</code> 列出模型。Pi 默认使用 <code>~/.pi/agent/models.json</code>，FreeLoop 使用独立的 <code>~/.freeloop/</code> 目录。</p>
+  <p lang="en"><strong>One run.</strong> Pass <code>--provider</code> and <code>-m</code> together to disambiguate identical IDs. <strong>Current session.</strong> In FreeLoop, <code>/model</code> lists choices, <code>/model gpt-5-mini</code> switches and <code>/model auto</code> resets the model. A pinned provider stays pinned.</p>
+  <p lang="zh-CN"><strong>单次运行。</strong>同时传 <code>--provider</code> 和 <code>-m</code> 区分不同服务下的同名模型。<strong>当前会话。</strong>在 FreeLoop 中输入 <code>/model</code> 查看列表，<code>/model gpt-5-mini</code> 切换模型，<code>/model auto</code> 恢复自动选择。已固定的服务仍会保留。</p>
+  <p lang="en"><strong>Future sessions.</strong> Choose a model during <code>freeloop init</code> or merge these fields into <code>~/.freeloop/settings.json</code>. Project <code>.freeloop/settings.json</code> overrides user settings. CLI flags take priority for that run.</p>
+  <p lang="zh-CN"><strong>后续会话。</strong>在 <code>freeloop init</code> 时选定模型，或将以下字段合并到 <code>~/.freeloop/settings.json</code>。项目内的 <code>.freeloop/settings.json</code> 可覆盖用户设置，单次命令行参数优先级最高。</p>
+  <div class="code"><button class="copy" type="button">Copy</button><pre>{ "provider": "local-openai", "model": "qwen2.5-coder:32b" }</pre></div>
+  <p lang="en"><strong>No reply?</strong> Run <code>freeloop doctor</code> and <code>freeloop models validate</code>. For 401/403, check the chosen account and model access. For 404, check the API root and model ID. For connection refused, check the server and port from the machine running FreeLoop.</p>
+  <p lang="zh-CN"><strong>没有收到回复？</strong>先运行 <code>freeloop doctor</code> 和 <code>freeloop models validate</code>。401/403 请核对账号和模型权限，404 请核对 API 根地址及模型 ID。连接被拒绝时，在运行 FreeLoop 的机器上检查服务和端口。</p>
 
   <!-- 2 GUIDES -->
   <div class="part"><b>2</b><span lang="en">Guides</span><span lang="zh-CN">接入指南</span></div>
