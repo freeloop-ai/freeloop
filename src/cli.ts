@@ -162,7 +162,7 @@ async function main(): Promise<void> {
   }
 
   if (parsed.command === "init") {
-    await onboard("init");
+    await onboard("init", cwd);
     return;
   }
 
@@ -428,7 +428,7 @@ async function main(): Promise<void> {
     explicitSessionId = match.sessionId;
   }
   if (!parsed.command && parsed.flags.prompt === undefined && !parsed.images.length) {
-    await onboard("repl");
+    await onboard("repl", cwd);
   } else if (!promptText && !parsed.images.length) {
     throw new Error("Supply a prompt with -p or freeloop run.");
   }
