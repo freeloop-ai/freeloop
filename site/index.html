@@ -92,8 +92,7 @@ h1 .dot{color:var(--accent)}
 
 /* plates */
 .plate{padding:76px 0;border-top:1px solid var(--hair)}
-.phead{display:grid;grid-template-columns:150px minmax(0,1fr);gap:28px;margin-bottom:44px;align-items:baseline}
-.fig{font-family:var(--sans);font-size:11px;letter-spacing:.2em;color:var(--accent);text-transform:uppercase}
+.phead{margin-bottom:40px}
 h2{font-weight:400;font-size:clamp(27px,3.3vw,38px);line-height:1.16;letter-spacing:-.012em;margin:0 0 12px}
 html[lang^="zh"] h2{letter-spacing:.01em;font-weight:500;line-height:1.3}
 .phead p{margin:0;color:var(--gray);max-width:38em;font-size:17px}
@@ -173,7 +172,7 @@ footer a{color:var(--ink)}
 @media (max-width:860px){
   body{font-size:17px}.wrap{padding:0 20px}
   .hero{padding:56px 0 48px}.hero-bar{margin-top:32px;padding-top:22px;gap:20px}
-  .phead{grid-template-columns:1fr;gap:10px}.plate{padding:56px 0}
+  .plate{padding:56px 0}
   .tri,.ev{grid-template-columns:1fr}
   .tri div+div,.ev>div+div{padding-left:0;border-left:0;border-top:1px solid var(--hair)}
   .tri div{padding-bottom:22px}
@@ -249,13 +248,10 @@ footer a{color:var(--ink)}
   </div>
 </section>
 
-<section class="plate" id="fig-01">
+<section class="plate" id="benchmarks">
   <div class="phead">
-    <div class="fig">Fig. 01</div>
-    <div>
-      <h2><span class="en">Terminal-Bench 2.0, 77 tasks × 3 rounds</span><span class="zh">Terminal-Bench 2.0，77 个任务 × 3 轮</span></h2>
-      <p><span class="en">Measured, not modelled. FreeLoop and Codex on the same base model, 231 runs each.</span><span class="zh">全部为实测数据，没有任何示意公式。FreeLoop 与 Codex 使用同一基座模型，各 231 次运行。</span></p>
-    </div>
+    <h2><span class="en">Terminal-Bench 2.0, 77 tasks × 3 rounds</span><span class="zh">Terminal-Bench 2.0，77 个任务 × 3 轮</span></h2>
+    <p><span class="en">Measured, not modelled. FreeLoop and Codex on the same base model, 231 runs each.</span><span class="zh">全部为实测数据，没有任何示意公式。FreeLoop 与 Codex 使用同一基座模型，各 231 次运行。</span></p>
   </div>
 
   <div class="ev" id="ev">
@@ -341,13 +337,10 @@ footer a{color:var(--ink)}
   </p>
 </section>
 
-<section class="plate" id="fig-02">
+<section class="plate" id="usage">
   <div class="phead">
-    <div class="fig">Fig. 02</div>
-    <div>
-      <h2><span class="en">Four ways in</span><span class="zh">四种用法</span></h2>
-      <p><span class="en">Any ACP wrapper first. Then a Feishu chat, FreeLoop extending itself while it runs, or a headless script and a daemon.</span><span class="zh">首先是任意 ACP 客户端；其次是飞书会话、让 FreeLoop 在运行中扩展自己，以及无头脚本与 Daemon。</span></p>
-    </div>
+    <h2><span class="en">Four ways in</span><span class="zh">四种用法</span></h2>
+    <p><span class="en">Any ACP wrapper first. Then a Feishu chat, FreeLoop extending itself while it runs, or a headless script and a daemon.</span><span class="zh">首先是任意 ACP 客户端；其次是飞书会话、让 FreeLoop 在运行中扩展自己，以及无头脚本与 Daemon。</span></p>
   </div>
   <div class="tabs" role="tablist" id="tabs">
     <button type="button" role="tab" data-tab="acp" aria-selected="true"><span class="k">01</span>acp (any wrapper)</button>
